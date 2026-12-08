@@ -6,7 +6,7 @@ mkdir -p "$(dirname "$APK")"
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 OUT=$(mktemp -d)
 mkdir -p $OUT/gen $OUT/classes $OUT/assets
-cp ../foods.js ../body.js ../journal.js ../sync.js ../logic.js ../actions.js ../ui.js phone.js bg.js bg.html $OUT/assets/
+cp ../money.js ../foods.js ../body.js ../journal.js ../sync.js ../logic.js ../actions.js ../ui.js phone.js bg.js bg.html $OUT/assets/
 sed 's#<script src="actions.js"></script>#<script src="actions.js"></script><script src="sync.js"></script><script src="phone.js"></script>#;/Content-Security-Policy/d' ../index.html > $OUT/assets/index.html
 openssl pkcs12 -in "$KEY" -passin pass:planner-local -nokeys | openssl x509 -pubkey -noout | openssl pkey -pubin -outform DER -out $OUT/screens.pub
 cp $OUT/screens.pub $OUT/assets/

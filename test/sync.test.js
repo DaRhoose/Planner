@@ -30,4 +30,6 @@ global.fetch=async(u,o={})=>{const res=b=>({ok:true,text:async()=>b===undefined?
  const walk={'2026-12-08':{steps:5000,kcal:210,walks:[{name:'Walk',start:1,mins:30,kcal:150}]}};
  a.equal(ph.act.health(walk),true);await ph.go();await pc.go();a.equal(pc.d.health[0].steps,5000);a.equal(ph.act.health(walk),false);
  walk['2026-12-08'].steps=8000;ph.act.health(walk);await ph.go();await pc.go();a.equal(pc.d.health.length,1);a.equal(pc.d.health[0].steps,8000);
+ ph.act.put({list:'money',item:{id:'c1',dir:'out',amount:12.5,cat:'Food',at:'2026-12-08'}});await ph.go();await pc.go();a.equal(pc.d.money[0].amount,12.5);
+ pc.act.drop({list:'money',id:'c1'});await pc.go();await ph.go();a.equal(ph.d.money.length,0);
  console.log('sync ok');})();

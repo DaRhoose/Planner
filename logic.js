@@ -44,6 +44,11 @@
   function complete(data, id, now) {
     const t = data.tasks.find(x => x.id === id); if (!t) return;
     data.log.push(entry(t, 'done', now, { due: t.due }));
+    // Ticking off a bill records the money. The id is tied to the due date, so two devices cannot count it twice.
+    if (t.money) {
+      const mid = `${t.id}|${t.due.slice(0, 10)}`;
+      if (!(data.money ||= []).some(x => x.id === mid)) data.money.push({ id: mid, dir: t.money.dir, amount: t.money.amount, cat: t.money.cat, note: t.title, at: day(now), mod: now.getTime() });
+    }
     if (t.unit === 'once') { data.tasks = data.tasks.filter(x => x !== t); return; }
     t.snooze = null;
     if (t.unit === 'hours') t.due = stamp(next(t, now));
@@ -77,7 +82,7 @@
     const m = now.getHours() * 60 + now.getMinutes(), mins = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
     return m >= mins(s.quietStart) && m < mins(s.quietEnd);
   }
-  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], health: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true } });
+  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], health: [], money: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true } });
   // Everything the phone needs to ring or buzz for in the next week.
   function schedule(data, now) {
     const out = [], end = now.getTime() + 7 * 86400000, gap = data.settings.remindMins * 60000;

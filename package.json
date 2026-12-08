@@ -24,6 +24,7 @@
       "journal.js",
       "foods.js",
       "body.js",
+      "money.js",
       "icon.png"
     ],
     "win": {

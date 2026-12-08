@@ -46,7 +46,7 @@ function editTask(t) {
     if (!title.value.trim()) return 'Give it a name.';
     if (!date.value || !time.value) return 'Pick a date and time.';
     if (unit.value === 'weekdays' && !weekdays.length) return 'Pick at least one day.';
-    await act('save', { id: t?.id, title: title.value.trim(), cat: cat.value, unit: unit.value, every: Math.max(1, parseInt(num.value) || 1), weekdays, due: `${date.value}T${time.value}`, carry: carry.value === 'keep', ...urg.value(), snooze: t?.snooze || null });
+    await act('save', { id: t?.id, title: title.value.trim(), cat: cat.value, unit: unit.value, every: Math.max(1, parseInt(num.value) || 1), weekdays, due: `${date.value}T${time.value}`, carry: carry.value === 'keep', ...urg.value(), snooze: t?.snooze || null, ...(t?.money ? { money: t.money } : {}) });
   });
 }
 function snoozeTask(t) {
@@ -57,7 +57,7 @@ function snoozeTask(t) {
 }
 function row(t, actions) {
   const today = L.day(new Date()), late = t.due.slice(0, 10) < today;
-  const sub = t.snooze ? `Snoozed to ${nice(t.snooze.until)}: ${t.snooze.reason}` : `${t.cat} · ${every(t)} · ${late ? 'Overdue since ' + nice(t.due) : nice(t.due) + ' ' + t.due.slice(11)}`;
+  const sub = t.snooze ? `Snoozed to ${nice(t.snooze.until)}: ${t.snooze.reason}` : `${t.cat}${t.money ? ' ' + Money.fmt(t.money.amount) : ''} · ${every(t)} · ${late ? 'Overdue since ' + nice(t.due) : nice(t.due) + ' ' + t.due.slice(11)}`;
   return el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: t.title }), el('span', { className: late ? 'w' : 'm', textContent: sub })), ...actions);
 }
 const card = (title, rows, empty) => el('section', { className: 'card' }, el('h2', { textContent: title }), ...(rows.length ? rows : [el('p', { className: 'm', textContent: empty })]));
@@ -76,6 +76,7 @@ function editAlarm(a) {
 const pages = {
   Journal: () => J.page(),
   Body: () => Body.page(),
+  Money: () => Money.page(),
   Alarms() {
     return [el('h1', { textContent: 'Alarms' }), S.phone ? null : el('p', { className: 'm', textContent: 'Alarms ring on your phone only. ' }),
       el('p', {}, btn('+ Add alarm', () => editAlarm(), 'pri')),
@@ -149,7 +150,7 @@ function draw() {
   }
   nav.hidden = false;
   const muted = Date.now() < S.settings.muteUntil, off = S.settings.dayOff === L.day(new Date());
-  nav.replaceChildren(...['Today', 'Body', 'Journal', 'Timeline', 'All tasks', 'Alarms', 'History', 'Settings'].map(p => btn(p, () => { tab = p; draw(); main.scrollTop = 0; }, p === tab ? 'on' : '')), el('div', { style: 'flex:1' }),
+  nav.replaceChildren(...['Today', 'Body', 'Money', 'Journal', 'Timeline', 'All tasks', 'Alarms', 'History', 'Settings'].map(p => btn(p, () => { tab = p; draw(); main.scrollTop = 0; }, p === tab ? 'on' : '')), el('div', { style: 'flex:1' }),
     !S.phone && L.isQuiet(S, new Date()) ? el('p', { className: 'm', textContent: 'Quiet hours: no popups' }) : '',
     S.phone ? '' : btn(muted ? 'Unmute' : 'Mute 1 hour', () => act('mute', muted ? 0 : 1)),
     S.phone ? '' : btn(off ? 'Back to work day' : 'Today is a day off', () => act('dayOff', !off)),
