@@ -32,13 +32,9 @@ const Body = (() => {
   }
 
   // MET values (effort compared with sitting still), rounded from the Compendium of Physical Activities.
-  const MOVES = [['Walk, easy', 3], ['Walk, brisk', 4.3], ['Hike', 6], ['Jog', 7], ['Run, about 10 km/h', 9.8], ['Run, about 12 km/h', 11.5],
-    ['Cycle, easy', 4], ['Cycle, steady', 6.8], ['Cycle, hard', 10], ['Exercise bike', 6.8], ['Rowing machine', 7], ['Cross trainer', 5],
-    ['Weights, general', 3.5], ['Weights, hard', 6], ['Circuits or HIIT', 8], ['Swim, steady', 5.8], ['Swim, hard laps', 9.8], ['Yoga or stretching', 2.5],
-    ['Boxing, punching bag', 5.5], ['Football (soccer)', 7], ['Basketball', 6.5], ['Golf, walking', 4.8], ['Mowing the lawn', 5.5], ['Gardening', 3.8], ['Housework', 3.3],
-    ['Something else: light', 3], ['Something else: moderate', 5], ['Something else: hard', 8]];
+  const MOVES = [['Walk, easy', 3], ['Walk, brisk', 4.3], ['Hike', 6]];
   const burned = (met, kg, mins) => Math.round(met * 3.5 * kg / 200 * mins);
-  let move = 'Walk, brisk', mins = '', other = '';
+  let move = 'Walk, brisk', mins = '';
   let q = '', picked = null, online = [], note = '', recipe = [];
   const num = (value, ph) => el('input', { type: 'number', min: 0, step: 'any', value: value ?? '', placeholder: ph || '' });
   const logFood = (name, qty, n, more) => act('put', { list: 'food', item: { at: L.stamp(new Date()), name, qty, ...n, ...more } });
@@ -93,13 +89,28 @@ const Body = (() => {
       await act('put', { list: 'meals', item: { src: 'My recipe', name: name.value.trim(), ...sum(chosen) } });
     });
   }
+  let rName = '', rParts = 1;
   function recipeCard() {
     if (!recipe.length) return '';
-    const name = el('input', { maxLength: 80, placeholder: 'Homemade burger' }), serves = num(1);
+    const name = el('input', { maxLength: 80, placeholder: 'Homemade burger', value: rName }), parts = num(rParts), totals = el('p');
+    const each = () => scale(sum(recipe), 1 / (rParts > 0 ? rParts : 1));
+    const refresh = () => {
+      rName = name.value; rParts = +parts.value;
+      totals.textContent = `All of it: ${sum(recipe).kcal} kcal.` + (rParts > 0 && rParts !== 1 ? ` Split ${rParts} ways, each portion is ${each().kcal} kcal, and one portion is what gets added.` : '');
+    };
+    name.oninput = parts.oninput = refresh; refresh();
+    const finish = async (save, eat) => {
+      if (!(rParts > 0) || (save && !rName.trim())) { totals.textContent = save ? 'Give it a name first.' : 'Portions must be more than zero.'; return; }
+      const n = each(), title = rName.trim() || 'Meal', src = 'My recipe';
+      recipe = []; rName = ''; rParts = 1;
+      if (save) await act('put', { list: 'meals', item: { src, name: title, ...n } });
+      if (eat) await logFood(title, 'x 1', n, { src });
+      draw();
+    };
     return el('div', { className: 'reply say' }, el('strong', { textContent: 'Recipe so far' }),
       ...recipe.map((x, i) => info(`${x.name} (${x.qty})`, line(x), btn('Remove', () => { recipe.splice(i, 1); draw(); }))),
-      field('Recipe name', name), field('Serves', serves),
-      btn('Save recipe', async () => { const n = +serves.value; if (!name.value.trim() || !(n > 0)) return; const per = scale(sum(recipe), 1 / n); recipe = []; await act('put', { list: 'meals', item: { src: 'My recipe', name: name.value.trim(), ...per } }); draw(); }, 'pri'));
+      field('Name', name), field('Split into how many portions? (1 if you eat the lot)', parts), totals,
+      el('p', {}, btn('Save and add to today', () => finish(true, true), 'pri'), ' ', btn('Add to today only', () => finish(false, true)), ' ', btn('Save for later', () => finish(true, false))));
   }
   function details(m) {
     const sex = select([['male', 'Male'], ['female', 'Female']], m?.sex || 'male');
@@ -127,18 +138,18 @@ const Body = (() => {
     box.onkeydown = e => { if (e.key === 'Enter') searchOnline(); };
     show();
 
-    const kind = select(MOVES.map(m => [m[0], m[0]]), move), length = num(mins, 'minutes'), label = el('input', { value: other, placeholder: 'What was it?', maxLength: 60 });
-    const labelF = field('Name', label), estimate = el('p', { className: 'm' });
+    const kind = select(MOVES.map(m => [m[0], m[0]]), move), length = num(mins, 'minutes');
+    const estimate = el('p', { className: 'm' });
     const refresh = () => {
-      move = kind.value; mins = length.value; other = label.value; labelF.hidden = !move.startsWith('Something');
+      move = kind.value; mins = length.value; 
       estimate.textContent = !me ? 'Add your details under My goal to see calories burned.' : +mins > 0 ? `About ${burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins)} kcal at ${me.weight} kg.` : '';
     };
-    kind.onchange = length.oninput = label.oninput = refresh; refresh();
+    kind.onchange = length.oninput = refresh; refresh();
     const logMove = () => {
       if (!(+mins > 0)) return;
-      const name = move.startsWith('Something') && other.trim() ? other.trim() : move;
+      const name = move;
       const item = { at: L.stamp(new Date()), name, mins: +mins, ...(me ? { kcal: burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins) } : {}) };
-      mins = ''; other = ''; act('put', { list: 'exercise', item });
+      mins = ''; act('put', { list: 'exercise', item });
     };
     const moved = S.exercise.filter(x => x.at.startsWith(day)), since = L.day(new Date(Date.now() - 6 * 864e5));
     const week = S.exercise.filter(x => x.at.slice(0, 10) >= since);
@@ -155,7 +166,7 @@ const Body = (() => {
       }), S.meals.length ? '' : el('p', { className: 'm', textContent: 'Save your usuals here and log them in one tap.' })),
       el('section', { className: 'card' }, el('h2', { textContent: 'Exercise today' }),
         ...moved.map(x => info(x.name, `${x.mins} minutes${x.kcal ? `, about ${x.kcal} kcal` : ''}`, del('exercise', x.id))),
-        field('Activity', kind), labelF, field('Minutes', length), estimate, el('p', {}, btn('Log exercise', logMove, 'pri')),
+        field('Activity', kind), field('Minutes', length), estimate, el('p', {}, btn('Log exercise', logMove, 'pri')),
         el('p', { textContent: `Today: ${tally(moved)}.` }), el('p', { className: 'm', textContent: `Last 7 days: ${tally(week)}.` }),
         el('p', { className: 'm', textContent: 'Estimates. Your food target already allows for your activity level, so these are not added to it.' })),
       el('section', { className: 'card' }, el('h2', { textContent: 'My goal' }), ...(g ? [
