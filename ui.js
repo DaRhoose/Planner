@@ -158,8 +158,17 @@ function draw() {
 }
 // Do not redraw under the user's hands (open dialog, or typing in settings).
 let seen = '', journalSeen = '';
+const popup = document.body.appendChild(el('dialog'));
+function updatePopup(s) {
+  if (!s.updatePrompt || s.locked) { if (popup.open) popup.close(); return; }
+  if (popup.open) return;
+  popup.replaceChildren(el('h2', { textContent: 'Update ready' }), el('p', { textContent: `Version ${s.update} is downloaded. Planner will close, update and reopen.` }),
+    el('div', { className: 'acts' }, btn('Later', () => { popup.close(); act('updateLater'); }), btn('Update now', () => act('installUpdate'), 'pri')));
+  popup.showModal();
+}
 const receive = s => {
   const was = S?.locked; S = s;
+  updatePopup(s);
   // Leave a half-filled settings form alone unless something it shows has changed.
   const key = JSON.stringify([s.locked, s.sync, s.settings]), same = key === seen; seen = key;
   if (tab === 'Settings' && same) return;

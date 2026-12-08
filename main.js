@@ -22,7 +22,7 @@ function save() {
   fs.renameSync(file + '.tmp', file);
 }
 const hash = (pin, salt) => crypto.scryptSync(pin, salt, 32).toString('hex');
-const view = () => ({ journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: updateReady, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, locked, alarms: locked ? [] : data.alarms, tasks: locked ? [] : data.tasks, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin },
+const view = () => ({ updatePrompt: askToUpdate(), journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: updateReady, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, locked, alarms: locked ? [] : data.alarms, tasks: locked ? [] : data.tasks, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin },
   screens: screen.getAllDisplays().map((d, i) => `Screen ${i + 1} (${d.size.width} x ${d.size.height})`) });
 const push = () => win && !win.isDestroyed() && win.webContents.send('state', view());
 function lock() { if (data.settings.pin) { locked = true; push(); } }
@@ -50,6 +50,7 @@ function tick() {
   if (quiet && !wasQuiet) hide();                         // 8 am on a work day: get off the screen
   else if (!quiet && (wasQuiet || today !== lastDay)) { show(false); lastRemind = Date.now(); reminded = {}; } // 5 pm, or a new day
   wasQuiet = quiet; lastDay = today;
+  if (askToUpdate() && promptedFor !== updateReady) { promptedFor = updateReady; show(false); }
   const count = L.waiting(data, now).length;
   tray.setToolTip(quiet ? 'Planner' : `Planner: ${count} waiting`);
   const gapFor = t => (t.urgency === 'mid' ? t.everyMins || 30 : data.settings.remindMins) * 60000;
@@ -75,7 +76,9 @@ actions.settings = (base => s => { base(s); autoStart(); })(actions.settings);
 actions.pin = p => { if (!p) data.settings.pin = null; else { const salt = crypto.randomBytes(16).toString('hex'); data.settings.pin = { salt, hash: hash(p, salt) }; } };
 
 // Updates come from the GitHub releases page. Never restart during quiet hours.
-let updateReady = null;
+let updateReady = null, updateLater = 0, promptedFor = null;
+// Ask to update only when popups are allowed.
+const askToUpdate = () => !!updateReady && !L.isQuiet(data, new Date()) && Date.now() > Math.max(data.settings.muteUntil, updateLater);
 const started = Date.now();
 function install() { quitting = true; require('electron-updater').autoUpdater.quitAndInstall(true, true); }
 function watchForUpdates() {
@@ -87,7 +90,7 @@ function watchForUpdates() {
   });
   autoUpdater.on('error', () => {});
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
-  check(); setInterval(check, 60 * 60000);
+  check(); setInterval(check, 15 * 60000);
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -111,6 +114,7 @@ else app.whenReady().then(() => {
     if (name === 'unlock') { const p = data.settings.pin; if (p && hash(String(arg), p.salt) === p.hash) locked = false; push(); return !locked; }
     if (name === 'lock') { lock(); return true; }
     if (name === 'installUpdate') { install(); return true; }
+    if (name === 'updateLater') { updateLater = Date.now() + 4 * 3600000; push(); return true; }
     if (locked) return false;
     if (name === 'signIn') return Sync.signIn(arg).then(async x => { data.sync = x; save(); await doSync(); return true; }, e => e.message);
     if (name === 'syncNow') return doSync().then(() => true);
