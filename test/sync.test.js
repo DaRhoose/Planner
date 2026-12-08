@@ -18,4 +18,5 @@ global.fetch=async(u,o={})=>{const res=b=>({ok:true,text:async()=>b===undefined?
  pc.act.remove(pc.d.tasks[0].id);await pc.go();await ph.go();a.equal(ph.d.tasks.length,0);
  ph.act.alarm({label:'wake',time:'07:00',days:[0,1,2,3,4,5,6],on:true,urgency:'mid',everyMins:10});await ph.go();await pc.go();a.equal(pc.d.alarms.length,1);
  const s=L.schedule(pc.d,new Date());a.ok(s.filter(x=>x.kind==='alarm').length>20);a.ok(s.some(x=>x.kind==='sync'));
+ ph.act.journal({id:'j1',at:'2026-12-08T01:00',mod:1,box:{salt:'s',iv:'i',ct:'c'}});await ph.go();await pc.go();a.equal(pc.d.journal[0].box.ct,'c');
  console.log('sync ok');})();

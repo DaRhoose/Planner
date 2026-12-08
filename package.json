@@ -21,6 +21,7 @@
       "logic.js",
       "actions.js",
       "sync.js",
+      "journal.js",
       "icon.png"
     ],
     "win": {

@@ -14,6 +14,8 @@
       wake: id => { const t = get().tasks.find(x => x.id === id); if (t) { t.snooze = null; t.mod = Date.now(); } },
       alarm(a) { a.mod = Date.now(); const list = get().alarms, i = list.findIndex(x => x.id === a.id); if (i >= 0) list[i] = a; else list.push({ ...a, id: uuid() }); },
       removeAlarm: id => { get().alarms = get().alarms.filter(a => a.id !== id); },
+      journal(e) { const list = get().journal, i = list.findIndex(x => x.id === e.id); if (i >= 0) list[i] = e; else list.push(e); },
+      secret: box => { get().secret = box; },
       signOut: () => { delete get().sync; },
       mute: hours => { get().settings.muteUntil = hours ? Date.now() + hours * 3600000 : 0; },
       dayOff: on => { get().settings.dayOff = on ? L.day(new Date()) : ''; },

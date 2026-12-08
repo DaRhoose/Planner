@@ -74,6 +74,7 @@ function editAlarm(a) {
   });
 }
 const pages = {
+  Journal: () => J.page(),
   Alarms() {
     return [el('h1', { textContent: 'Alarms' }), S.phone ? null : el('p', { className: 'm', textContent: 'Alarms ring on your phone only. ' }),
       el('p', {}, btn('+ Add alarm', () => editAlarm(), 'pri')),
@@ -137,6 +138,7 @@ const pages = {
 };
 function draw() {
   if (S.locked) {
+    J.lock();
     nav.hidden = true; if (dlg.open) dlg.close();
     if (main.querySelector('#pin')) return;
     const pin = el('input', { id: 'pin', type: 'password', inputMode: 'numeric' }), note = el('p', { className: 'w' });
@@ -146,7 +148,7 @@ function draw() {
   }
   nav.hidden = false;
   const muted = Date.now() < S.settings.muteUntil, off = S.settings.dayOff === L.day(new Date());
-  nav.replaceChildren(...['Today', 'Timeline', 'All tasks', 'Alarms', 'History', 'Settings'].map(p => btn(p, () => { tab = p; draw(); main.scrollTop = 0; }, p === tab ? 'on' : '')), el('div', { style: 'flex:1' }),
+  nav.replaceChildren(...['Today', 'Journal', 'Timeline', 'All tasks', 'Alarms', 'History', 'Settings'].map(p => btn(p, () => { tab = p; draw(); main.scrollTop = 0; }, p === tab ? 'on' : '')), el('div', { style: 'flex:1' }),
     !S.phone && L.isQuiet(S, new Date()) ? el('p', { className: 'm', textContent: 'Quiet hours: no popups' }) : '',
     S.phone ? '' : btn(muted ? 'Unmute' : 'Mute 1 hour', () => act('mute', muted ? 0 : 1)),
     S.phone ? '' : btn(off ? 'Back to work day' : 'Today is a day off', () => act('dayOff', !off)),
@@ -155,10 +157,13 @@ function draw() {
   const y = main.scrollTop; main.replaceChildren(...pages[tab]()); main.scrollTop = y;
 }
 // Do not redraw under the user's hands (open dialog, or typing in settings).
-let seen = '';
+let seen = '', journalSeen = '';
 const receive = s => {
   const was = S?.locked; S = s;
   // Leave a half-filled settings form alone unless something it shows has changed.
   const key = JSON.stringify([s.locked, s.sync, s.settings]), same = key === seen; seen = key;
-  if (tab === 'Settings' && same) return; if (!was && !s.locked && (dlg.open || (tab === 'Settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
+  if (tab === 'Settings' && same) return;
+  // Background syncs must not wipe what is being typed in the journal.
+  const entries = s.journal.map(e => e.id + e.mod).join() + !!s.secret + s.locked, unchanged = entries === journalSeen; journalSeen = entries;
+  if (tab === 'Journal' && unchanged) return; if (!was && !s.locked && (dlg.open || (tab === 'Settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
 api.onState(receive); api.state().then(receive);

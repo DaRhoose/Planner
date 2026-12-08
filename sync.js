@@ -1,10 +1,12 @@
 // Two-way sync with the user's own Supabase table. Newest user change wins.
 (function (root) {
   const stable = v => v && typeof v === 'object' ? Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
+  const LIST = { task: 'tasks', alarm: 'alarms', journal: 'journal' };
   const logId = l => `log:${l.taskId}|${l.type}|${l.type === 'done' ? l.due || l.at : l.at}`;
   const local = d => new Map([
     ...d.tasks.map(t => ['task:' + t.id, { kind: 'task', body: t }]),
     ...d.alarms.map(a => ['alarm:' + a.id, { kind: 'alarm', body: a }]),
+    ...d.journal.map(j => ['journal:' + j.id, { kind: 'journal', body: j }]),
     ...d.log.map(l => [logId(l), { kind: 'log', body: l }])]);
   async function call(url, opts) {
     const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(7000) });
@@ -28,7 +30,7 @@
     const gone = id => !mine.has(id) && id in s.shadow && !id.startsWith('log:');
     const put = (id, kind, body) => {
       if (kind === 'log') { if (!mine.has(id)) data.log.push(body); }
-      else { const list = kind === 'task' ? data.tasks : data.alarms, i = list.findIndex(x => x.id === body.id); if (i >= 0) list[i] = body; else list.push(body); }
+      else { const list = data[LIST[kind]], i = list.findIndex(x => x.id === body.id); if (i >= 0) list[i] = body; else list.push(body); }
       mine.set(id, { kind, body });
     };
     for (const r of rows) {
@@ -36,6 +38,7 @@
       if (r.deleted) {
         if (r.kind === 'task') data.tasks = data.tasks.filter(t => 'task:' + t.id !== r.id);
         if (r.kind === 'alarm') data.alarms = data.alarms.filter(a => 'alarm:' + a.id !== r.id);
+        if (r.kind === 'journal') data.journal = data.journal.filter(j => 'journal:' + j.id !== r.id);
         mine.delete(r.id); delete s.shadow[r.id]; continue;
       }
       if (gone(r.id)) continue;

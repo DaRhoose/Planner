@@ -5,7 +5,7 @@ let data = load(), locked = !!data.settings.pin, listener = () => {}, syncError 
 const actions = makeActions(() => data, () => Native.uuid());
 actions.pin = p => { if (!p) data.settings.pin = null; else { const salt = Native.uuid(); data.settings.pin = { salt, hash: Native.hash(p, salt) }; } };
 let update = null, checked = 0;
-const view = () => ({ update: update?.version, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, phone: true, locked, tasks: locked ? [] : data.tasks, alarms: locked ? [] : data.alarms, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin }, screens: ['Phone'] });
+const view = () => ({ journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: update?.version, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, phone: true, locked, tasks: locked ? [] : data.tasks, alarms: locked ? [] : data.alarms, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin }, screens: ['Phone'] });
 function commit() { L.rollover(data, new Date()); Native.save(JSON.stringify(data)); Native.schedule(JSON.stringify(L.schedule(data, new Date()))); }
 const store = () => Native.save(JSON.stringify(data));
 function doSync() {
