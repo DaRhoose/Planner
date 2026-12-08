@@ -45,33 +45,89 @@ const Money = (() => {
   }
   const line = (title, sub, cls, ...buttons) => el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: title }), el('span', { className: cls, textContent: sub })), ...buttons);
 
-  function page() {
+  function editBudgets() {
+    const boxes = OUT.map(c => { const b = S.budgets.find(x => x.id === c); return [c, money(b?.limit)]; });
+    modal('Monthly budgets', [el('p', { className: 'm', textContent: 'Leave a box empty for no limit.' }), ...boxes.map(([c, box]) => field(c, box))], 'Save', async () => {
+      for (const [c, box] of boxes) {
+        const v = Math.round(parseFloat(box.value) * 100) / 100, had = S.budgets.some(x => x.id === c);
+        if (v > 0) await act('put', { list: 'budgets', item: { id: c, limit: v } }); else if (had) await act('drop', { list: 'budgets', id: c });
+      }
+    });
+  }
+  function editGoal(gl) {
+    const name = el('input', { value: gl?.name || '', maxLength: 60, placeholder: 'Flat bond' }), target = money(gl?.target), saved = money(gl?.saved ?? 0), by = el('input', { type: 'date', value: gl?.by || '' });
+    modal(gl ? 'Edit goal' : 'New savings goal', [field('Saving for', name), field('Target ($)', target), field('Saved so far ($)', saved), field('By (optional)', by)], 'Save', async () => {
+      const t = parseFloat(target.value);
+      if (!name.value.trim() || !(t > 0)) return 'Needs a name and a target.';
+      await act('put', { list: 'goals', item: { id: gl?.id, name: name.value.trim(), target: t, saved: parseFloat(saved.value) || 0, by: by.value } });
+    });
+  }
+  function addToGoal(gl) {
+    const amount = money(), out = select([['add', 'Put money in'], ['take', 'Take money out']], 'add');
+    modal(gl.name, [field('', out), field('Amount ($)', amount)], 'Save', async () => {
+      const v = parseFloat(amount.value); if (!(v > 0)) return 'Needs an amount.';
+      await act('put', { list: 'goals', item: { ...gl, saved: Math.max(0, Math.round((gl.saved + (out.value === 'add' ? v : -v)) * 100) / 100) } });
+    });
+  }
+  // This month's numbers, for the dashboard and the home screen.
+  function summary(month = L.day(new Date()).slice(0, 7)) {
+    const list = S.money.filter(x => x.at.startsWith(month)), inn = total(list.filter(x => x.dir === 'in')), out = total(list.filter(x => x.dir === 'out'));
+    const now = new Date(), end = L.day(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+    const paying = S.tasks.filter(t => t.money?.dir === 'out'), toPay = total(due(paying, end));
+    const budgets = S.budgets.map(b => ({ name: b.id, limit: b.limit, spent: total(list.filter(x => x.dir === 'out' && x.cat === b.id)) })).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+    const next = due(paying, L.day(new Date(Date.now() + 60 * 864e5)))[0];
+    return { inn, out, toPay, left: Math.round((inn - out - toPay) * 100) / 100, budgets, next };
+  }
+
+  function page(sub, narrow) {
     const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() - back, 1), month = L.day(first).slice(0, 7);
     const list = S.money.filter(x => x.at.startsWith(month)).sort((a, b) => b.at.localeCompare(a.at) || b.mod - a.mod);
-    const inn = list.filter(x => x.dir === 'in'), out = list.filter(x => x.dir === 'out');
-    const bills = S.tasks.filter(t => t.money), paying = bills.filter(t => t.money.dir === 'out');
-    const end = L.day(new Date(now.getFullYear(), now.getMonth() + 1, 0)), toPay = due(paying, end);
-    const left = Math.round((total(inn) - total(out)) * 100) / 100;
+    const out = list.filter(x => x.dir === 'out'), sm = summary(month);
+    const bills = S.tasks.filter(t => t.money);
     const byCat = OUT.map(c => [c, total(out.filter(x => x.cat === c))]).filter(c => c[1]).sort((a, b) => b[1] - a[1]);
     const name = first.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
-    return [el('h1', { textContent: 'Money' }),
-      el('p', {}, btn('+ Money out', () => entry(null, 'out'), 'pri'), ' ', btn('+ Money in', () => entry(null, 'in')), ' ', btn('+ Bill or pay day', () => bill())),
-      el('p', {}, btn('Earlier', () => { back++; draw(); }), ' ', el('strong', { textContent: name }), ' ', back ? btn('Later', () => { back--; draw(); }) : ''),
-      el('div', { className: 'stats' }, stat('In', fmt(total(inn))), stat('Out', fmt(total(out))), stat('In minus out', fmt(left)),
-        back ? '' : stat('Bills still to pay this month', fmt(total(toPay)))),
-      el('div', { className: 'cols' },
-        el('section', { className: 'card' }, el('h2', { textContent: 'Bills and pay days' }),
-          ...[...bills].sort((a, b) => a.due.localeCompare(b.due)).map(t => {
-            const late = t.due.slice(0, 10) < L.day(now);
-            return line(`${t.title}: ${fmt(t.money.amount)}`, `${t.money.dir === 'in' ? 'Coming in' : 'To pay'} ${late ? 'since ' : ''}${nice(t.due)} · ${every(t)}`, late ? 'w' : 'm',
-              btn(t.money.dir === 'in' ? 'Got it' : 'Paid', () => act('done', t.id), 'pri'), btn('Edit', () => bill(t)), btn('Delete', () => modal('Delete ' + t.title + '?', [], 'Delete', async () => { await act('remove', t.id); })));
-          }),
-          bills.length ? el('p', { className: 'm', textContent: `Repeating bills average ${fmt(monthly(paying))} a month.` }) : el('p', { className: 'm', textContent: 'Add rent, phone, subscriptions and your pay day. They show up on Today when due.' })),
-        el('section', { className: 'card' }, el('h2', { textContent: 'Where it went' }),
-          ...byCat.map(([c, v]) => line(c, `${fmt(v)} · ${Math.round(v / total(out) * 100)}%`, 'm')), byCat.length ? '' : el('p', { className: 'm', textContent: 'Nothing spent yet.' })),
-        el('section', { className: 'card' }, el('h2', { textContent: 'Entries' }),
-          ...list.map(x => line(`${x.dir === 'in' ? '+' : '-'}${fmt(x.amount)} ${x.note || x.cat}`, `${x.cat} · ${nice(x.at)}`, 'm', btn('Edit', () => entry(x)), btn('Remove', () => act('drop', { list: 'money', id: x.id })))),
-          list.length ? '' : el('p', { className: 'm', textContent: 'Nothing recorded this month.' })))];
+    const head = [
+      el('div', { className: 'actions' }, btn('+ Spent', () => entry(null, 'out'), 'pri'), btn('+ Received', () => entry(null, 'in')), btn('+ Bill or pay day', () => bill())),
+      el('div', { className: 'month' }, btn('Earlier', () => { back++; draw(); }), el('strong', { textContent: name }), back ? btn('Later', () => { back--; draw(); }) : ''),
+      el('div', { className: 'stats' }, stat('In', fmt(sm.inn)), stat('Out', fmt(sm.out)),
+        back ? stat('In minus out', fmt(sm.inn - sm.out)) : stat('Bills still to pay', fmt(sm.toPay)),
+        back ? '' : el('div', { className: 'stat hero' }, el('span', { textContent: 'Left after bills' }), el('b', { textContent: fmt(sm.left) })))];
+    const C = {
+      budgets: el('section', { className: 'card' }, el('h2', { textContent: 'Budgets this month' }),
+        ...sm.budgets.map(b => el('div', { className: 'meter' }, el('div', { className: 'between' }, el('strong', { textContent: b.name }),
+          el('span', { className: b.spent > b.limit ? 'w' : 'm', textContent: b.spent > b.limit ? `${fmt(b.spent - b.limit)} over ${fmt(b.limit)}` : `${fmt(b.spent)} of ${fmt(b.limit)}` })),
+          bar(b.spent / b.limit, b.spent > b.limit ? 'var(--warn)' : 'var(--a)'))),
+        sm.budgets.length ? '' : el('p', { className: 'm', textContent: 'Set a monthly limit for takeaway, fun or anything else.' }),
+        el('p', {}, btn(sm.budgets.length ? 'Change budgets' : 'Set budgets', editBudgets))),
+      goals: el('section', { className: 'card' }, el('h2', { textContent: 'Saving for' }),
+        ...S.goals.map(gl => {
+          const pct = gl.saved / gl.target, left = gl.target - gl.saved;
+          let when = '';
+          if (gl.by && left > 0) { const months = Math.max(1, (new Date(gl.by) - now) / (30.44 * 864e5)); when = `${fmt(left / months)} a month to hit it by ${nice(gl.by)}`; }
+          return el('div', { className: 'meter' }, el('div', { className: 'between' }, el('strong', { textContent: gl.name }), el('span', { className: 'm', textContent: `${fmt(gl.saved)} of ${fmt(gl.target)}` })),
+            bar(pct, 'var(--a)'), el('div', { className: 'm small', textContent: left <= 0 ? 'Done!' : when }),
+            el('div', { className: 'actions', style: 'margin:8px 0 0' }, btn('Add or take', () => addToGoal(gl)), btn('Edit', () => editGoal(gl)), btn('Delete', () => modal('Delete ' + gl.name + '?', [], 'Delete', async () => { await act('drop', { list: 'goals', id: gl.id }); }))));
+        }),
+        S.goals.length ? '' : el('p', { className: 'm', textContent: 'A bond, a holiday, a rainy day fund.' }),
+        el('p', {}, btn('+ Savings goal', () => editGoal()))),
+      bills: el('section', { className: 'card' }, el('h2', { textContent: 'Bills and pay days' }),
+        ...[...bills].sort((a, b) => a.due.localeCompare(b.due)).map(t => {
+          const late = t.due.slice(0, 10) < L.day(now);
+          return line(`${t.title}: ${fmt(t.money.amount)}`, `${t.money.dir === 'in' ? 'Coming in' : 'To pay'} ${late ? 'since ' : ''}${nice(t.due)} · ${every(t)}`, late ? 'w' : 'm',
+            btn(t.money.dir === 'in' ? 'Got it' : 'Paid', () => act('done', t.id), 'pri'), btn('Edit', () => bill(t)), btn('Delete', () => modal('Delete ' + t.title + '?', [], 'Delete', async () => { await act('remove', t.id); })));
+        }),
+        bills.length ? el('p', { className: 'm', textContent: `Repeating bills average ${fmt(monthly(bills.filter(t => t.money.dir === 'out')))} a month.` }) : el('p', { className: 'm', textContent: 'Add rent, phone, subscriptions and your pay day. They show up on Today when due.' })),
+      where: el('section', { className: 'card' }, el('h2', { textContent: 'Where it went' }),
+        ...byCat.map(([c, v]) => el('div', { className: 'meter' }, el('div', { className: 'between' }, el('strong', { textContent: c }), el('span', { className: 'm', textContent: `${fmt(v)} · ${Math.round(v / sm.out * 100)}%` })), bar(v / byCat[0][1], 'var(--a)'))),
+        byCat.length ? '' : el('p', { className: 'm', textContent: 'Nothing spent yet.' })),
+      entries: el('section', { className: 'card' }, el('h2', { textContent: 'Entries' }),
+        ...list.map(x => line(`${x.dir === 'in' ? '+' : '-'}${fmt(x.amount)} ${x.note || x.cat}`, `${x.cat} · ${nice(x.at)}`, 'm', btn('Edit', () => entry(x)), btn('Remove', () => act('drop', { list: 'money', id: x.id })))),
+        list.length ? '' : el('p', { className: 'm', textContent: 'Nothing recorded this month.' }))
+    };
+    if (!narrow) return [...head, el('div', { className: 'cols' }, C.budgets, C.bills, C.goals, C.where, C.entries)];
+    const parts = { Overview: [C.budgets, C.where], Bills: [C.bills], Saving: [C.goals], Entries: [C.entries] };
+    return [...head, tabs('Money', Object.keys(parts)), ...parts[sub] || parts.Overview];
   }
-  return { page, due, monthly, fmt };
+  return { page, due, monthly, fmt, summary, entry, total };
+
 })();

@@ -80,7 +80,7 @@ If they keep circling the same worry for reassurance, gently say so instead of r
 
   function page() {
     used = Date.now();
-    const wrap = el('div', {}, el('h1', { textContent: 'Journal' }));
+    const wrap = el('div');
     if (!pass) {
       const first = !S.journal.length && !S.secret;
       const a = el('input', { type: 'password', placeholder: 'Journal passphrase' }), b = el('input', { type: 'password', placeholder: 'Type it again' }), msg = el('p', { className: 'w' });

@@ -43,6 +43,31 @@ const Body = (() => {
     const seen = new Map(S.food.filter(x => x.per && words.every(w => x.name.toLowerCase().includes(w))).map(x => [x.name, x]));
     return [...seen.values()].map(x => ({ name: x.name, per: x.per, servings: x.servings.map(s => [s.name, s.g]), src: x.src }));
   };
+  // Common drinks, straight from the NZ tables: [button, food name, serving number].
+  const DRINKS = [['Beer can', 'Beer, full-strength, 5% alcohol by volume', 1], ['Wine glass', 'Wine, white, dry, 12% alcohol by volume, Sauvignon Blanc', 1],
+    ['RTD 7%', 'Vodka & non-cola flavoured soft drink, 7% alcohol by volume, pre-mixed', 2], ['Bourbon and cola 7%', 'Bourbon & regular cola, 7% alcohol by volume, pre-mixed', 2],
+    ['Cider', 'Cider, apple, 5% alcohol by volume', 1], ['Shot', 'Spirit, vodka, 80 proof', 0]];
+  const stdOf = label => Number((String(label).match(/([\d.]+) standard drink/) || [])[1]) || 0;
+  function logDrink([, name, i]) {
+    const f = FOODS.find(x => x[0] === name); if (!f) return;
+    const [serve, g] = f[2][i];
+    logFood(name, serve.replace(/ \(.*/, ''), scale(per100(f), g / 100), { src: 'NZ tables', std: stdOf(serve) });
+  }
+  const WATER = 8;
+  function summary(key = L.day(new Date())) {
+    const me = S.profile[0], eaten = S.food.filter(x => x.at.startsWith(key));
+    return { eaten: sum(eaten), g: me && goals(me), steps: S.health.find(x => x.id === key)?.steps || 0,
+      water: S.water.find(x => x.id === key)?.n || 0, waterGoal: WATER, std: Math.round(eaten.reduce((n, x) => n + (x.std || 0), 0) * 10) / 10 };
+  }
+  // The last few different things eaten, to log again in one tap.
+  function recent() {
+    const seen = new Map();
+    for (let i = S.food.length - 1; i >= 0 && seen.size < 8; i--) { const x = S.food[i], k = x.name + '|' + x.qty; if (!seen.has(k)) seen.set(k, x); }
+    return [...seen.values()];
+  }
+  const again = x => { const { id, mod, at, ...rest } = x; return act('put', { list: 'food', item: { ...rest, at: L.stamp(new Date()) } }); };
+  let focus = false;
+  const focusSearch = () => { focus = true; go('Body', 'Food'); };
   const del = (list, id) => btn('Remove', () => act('drop', { list, id }));
   const info = (title, sub, ...buttons) => el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: title }), el('span', { className: 'm', textContent: sub })), ...buttons);
 
@@ -54,7 +79,8 @@ const Body = (() => {
     const update = () => { preview.textContent = `${Math.round(grams())} g: ${line(scale(picked.per, grams() / 100))}`; };
     unit.onchange = () => { amount.value = unit.value === 'g' ? 100 : 1; update(); }; amount.oninput = update; update();
     return el('div', { className: 'reply say' }, el('strong', { textContent: picked.name }), field('Measured in', unit), field('How many', amount), preview,
-      btn('Add to today', async () => { const g = grams(), x = picked; if (!g) return; picked = null; q = ''; online = []; note = ''; await logFood(x.name, `${Math.round(g)} g`, scale(x.per, g / 100), x.src === 'Open Food Facts' ? { src: x.src, per: x.per, servings: x.servings.map(s => ({ name: s[0], g: s[1] })) } : { src: x.src }); draw(); }, 'pri'),
+      btn('Add to today', async () => { const g = grams(), x = picked; if (!g) return; picked = null; q = ''; online = []; note = ''; const std = unit.value === 'g' ? 0 : stdOf(food.servings[unit.value][0]) * (parseFloat(amount.value) || 0);
+        await logFood(x.name, `${Math.round(g)} g`, scale(x.per, g / 100), { ...(x.src === 'Open Food Facts' ? { src: x.src, per: x.per, servings: x.servings.map(s => ({ name: s[0], g: s[1] })) } : { src: x.src }), ...(std ? { std: Math.round(std * 10) / 10 } : {}) }); draw(); }, 'pri'),
       ' ', btn('Add to a recipe', () => { const g = grams(); if (!g) return; recipe.push({ name: picked.name, qty: `${Math.round(g)} g`, ...scale(picked.per, g / 100) }); picked = null; q = ''; online = []; note = ''; draw(); }),
       ' ', btn('Cancel', () => { picked = null; draw(); }));
   }
@@ -124,35 +150,35 @@ const Body = (() => {
       await act('put', { list: 'profile', item: { id: 'me', ...v, history } });
     });
   }
-  function page() {
+  function page(sub, narrow) {
     const day = L.day(new Date()), me = S.profile[0], g = me && goals(me);
-    const today = S.food.filter(x => x.at.startsWith(day)), total = sum(today);
-    const stats = el('div', { className: 'stats' }, ...KEYS.map(k => stat(NAMES[k] + (g?.[k] ? ` of ${g[k]}` : ''), total[k] + (k === 'kcal' ? '' : ' g'))));
+    const today = S.food.filter(x => x.at.startsWith(day)), total = sum(today), since = L.day(new Date(Date.now() - 6 * 864e5));
+    const meters = el('div', { className: 'stats' }, ...KEYS.map(k => meter(NAMES[k], total[k], g?.[k], k === 'kcal' ? '' : ' g')));
 
     const results = el('div');
     const words = () => q.toLowerCase().split(/\s+/).filter(Boolean);
     const show = () => results.replaceChildren(...[...(q.trim() ? remembered(words()) : []), ...search(q).map(f => ({ name: f[0], per: per100(f), servings: f[2], src: 'NZ tables' })), ...online].map(x =>
       info(x.name, `${Math.round(x.per.kcal)} kcal per 100 g · ${x.src}`, btn('Pick', () => { picked = x; draw(); }))));
-    const box = el('input', { className: 'full', value: q, placeholder: 'Search: potato, maggi, or a barcode number' });
+    const box = el('input', { className: 'full search', value: q, placeholder: 'Search food or type a barcode number' });
     box.oninput = () => { q = box.value; online = []; note = ''; show(); };
     box.onkeydown = e => { if (e.key === 'Enter') searchOnline(); };
     show();
+    if (focus) { focus = false; setTimeout(() => box.focus(), 0); }
+    const chips = recent();
 
     const kind = select(MOVES.map(m => [m[0], m[0]]), move), length = num(mins, 'minutes');
     const estimate = el('p', { className: 'm' });
     const refresh = () => {
-      move = kind.value; mins = length.value; 
-      estimate.textContent = !me ? 'Add your details under My goal to see calories burned.' : +mins > 0 ? `About ${burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins)} kcal at ${me.weight} kg.` : '';
+      move = kind.value; mins = length.value;
+      estimate.textContent = !me ? 'Add your details under Goal to see calories burned.' : +mins > 0 ? `About ${burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins)} kcal at ${me.weight} kg.` : '';
     };
     kind.onchange = length.oninput = refresh; refresh();
     const logMove = () => {
       if (!(+mins > 0)) return;
-      const name = move;
-      const item = { at: L.stamp(new Date()), name, mins: +mins, ...(me ? { kcal: burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins) } : {}) };
+      const item = { at: L.stamp(new Date()), name: move, mins: +mins, ...(me ? { kcal: burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins) } : {}) };
       mins = ''; act('put', { list: 'exercise', item });
     };
-    const since = L.day(new Date(Date.now() - 6 * 864e5)), watch = S.health.find(x => x.id === day);
-    const moved = S.exercise.filter(x => x.at.startsWith(day));
+    const watch = S.health.find(x => x.id === day), moved = S.exercise.filter(x => x.at.startsWith(day));
     const sumUp = (watched, typed) => {
       const all = [...watched.flatMap(d => d.walks), ...typed];
       return `${all.reduce((n, x) => n + x.mins, 0)} minutes of walks, about ${all.reduce((n, x) => n + (x.kcal || 0), 0)} kcal`;
@@ -166,31 +192,48 @@ const Body = (() => {
     const byHand = el('details', { open: handOpen }, el('summary', { textContent: 'Add a walk by hand' }), field('Activity', kind), field('Minutes', length), estimate, el('p', {}, btn('Log walk', logMove)));
     byHand.ontoggle = () => { handOpen = byHand.open; };
 
-    return [el('h1', { textContent: 'Body' }), stats, el('div', { className: 'cols' },
-      el('section', { className: 'card' }, el('h2', { textContent: 'Add food or drink' }), box,
+    const water = summary().water, setWater = n => act('put', { list: 'water', item: { id: day, n: Math.max(0, n) } });
+    const alcohol = today.filter(x => x.std), weekStd = Math.round(S.food.filter(x => x.std && x.at.slice(0, 10) >= since).reduce((n, x) => n + x.std, 0) * 10) / 10;
+
+    const C = {
+      add: el('section', { className: 'card' }, el('h2', { textContent: 'Add food' }), box,
+        chips.length && !q ? el('div', { className: 'chips' }, ...chips.map(x => btn(`${x.name} (${x.qty})`, () => again(x), 'chip'))) : '',
         el('p', {}, btn('Search packaged food online', searchOnline), ' ', btn('Add my own item', ownItem)), amountPanel(), recipeCard(), el('p', { className: 'm', textContent: note }), results),
-      el('section', { className: 'card' }, el('h2', { textContent: 'Eaten today' }), ...today.map(x => info(`${x.name} (${x.qty})`, line(x) + (x.src ? ` · ${x.src}` : ''), del('food', x.id))),
+      eaten: el('section', { className: 'card' }, el('h2', { textContent: 'Eaten today' }), ...today.map(x => info(`${x.name} (${x.qty})`, line(x) + (x.src ? ` · ${x.src}` : ''), del('food', x.id))),
         today.length ? el('p', {}, btn('Save some of these as a meal', () => makeMeal(today))) : el('p', { className: 'm', textContent: 'Nothing yet.' })),
-      el('section', { className: 'card' }, el('h2', { textContent: 'My meals and items' }), ...S.meals.map(m => {
+      meals: el('section', { className: 'card' }, el('h2', { textContent: 'My meals and items' }), ...S.meals.map(m => {
         const times = num(1); times.style.width = '70px';
         return info(m.name, line(m) + (m.src ? ` · ${m.src}` : ''), times, btn('Log', () => { const n = parseFloat(times.value) || 0; if (n) logFood(m.name, `x ${n}`, scale(m, n), { src: m.src }); }, 'pri'), del('meals', m.id));
       }), S.meals.length ? '' : el('p', { className: 'm', textContent: 'Save your usuals here and log them in one tap.' })),
-      el('section', { className: 'card' }, el('h2', { textContent: 'Exercise today' }),
-        watch ? el('p', { textContent: `${watch.steps.toLocaleString('en-NZ')} steps${km(watch.metres)}${watch.kcal ? `, ${watch.kcal} active kcal` : ''}` }) : '', link,
+      move: el('section', { className: 'card' }, el('h2', { textContent: 'Exercise today' }),
+        watch ? el('p', { className: 'big', textContent: `${watch.steps.toLocaleString('en-NZ')} steps` }) : '', watch ? el('p', { className: 'm', textContent: `${km(watch.metres).slice(2)}${watch.kcal ? ` · ${watch.kcal} active kcal` : ''}` }) : '', link,
         ...(watch?.walks || []).map(w => info(`${w.name} at ${clock(w.start)}`, `${w.mins} minutes${km(w.metres)}${w.kcal ? `, about ${w.kcal} kcal` : ''} · Watch`)),
         ...moved.map(x => info(x.name, `${x.mins} minutes${x.kcal ? `, about ${x.kcal} kcal` : ''} · By hand`, del('exercise', x.id))),
         el('p', { textContent: `Today: ${sumUp(watch ? [watch] : [], moved)}.` }),
         el('p', { className: 'm', textContent: `Last 7 days: ${steps.toLocaleString('en-NZ')} steps, ${sumUp(week, S.exercise.filter(x => x.at.slice(0, 10) >= since))}.` }),
         byHand, el('p', { className: 'm', textContent: 'Your food target already allows for your activity level, so exercise is not added to it.' })),
-      el('section', { className: 'card' }, el('h2', { textContent: 'My goal' }), ...(g ? [
+      drinks: el('section', { className: 'card' }, el('h2', { textContent: 'Water' }),
+        el('div', { className: 'dots' }, ...Array.from({ length: WATER }, (_, i) => el('span', { className: i < water ? 'on' : '' }))),
+        el('p', { className: 'm', textContent: `${water} of ${WATER} glasses today` }),
+        el('p', {}, btn('- Glass', () => setWater(water - 1)), ' ', btn('+ Glass', () => setWater(water + 1), 'pri')),
+        el('h2', { textContent: 'Alcohol', style: 'margin-top:18px' }),
+        el('p', { textContent: `Today ${summary().std} standard drinks. Last 7 days ${weekStd}.` }),
+        el('div', { className: 'chips' }, ...DRINKS.map(d => btn('+ ' + d[0], () => logDrink(d), 'chip'))),
+        ...alcohol.map(x => info(`${x.name} (${x.qty})`, `${x.std} standard drinks · ${x.kcal} kcal`, del('food', x.id))),
+        el('p', { className: 'm', textContent: 'Anything else: search it under Food and pick a serving size. Drinks count towards your calories too.' })),
+      goal: el('section', { className: 'card' }, el('h2', { textContent: 'My goal' }), ...(g ? [
         el('p', { textContent: `Eat about ${g.kcal} kcal a day. Protein ${g.p} g, carbs ${g.c} g, fat ${g.f} g, fibre ${g.fib} g.` }),
         el('p', { className: 'm', textContent: g.weeks ? `About ${g.rate} kg a week, reaching ${me.goal} kg in roughly ${g.weeks} weeks.` : 'Set to hold your current weight.' }),
         g.limited ? el('p', { className: 'm', textContent: 'Your chosen pace was eased back to stay within the app\'s limits.' }) : '',
         el('p', { className: 'm', textContent: `Resting ${g.rest} kcal x activity ${me.activity} = ${g.burn} kcal burned a day. An estimate, so adjust from what your weight actually does.` }),
         ...me.history.slice(-8).reverse().map(h => el('div', { className: 'm', textContent: `${h[0]}: ${h[1]} kg` }))] : [el('p', { className: 'm', textContent: 'Add your details to get a daily target.' })]),
-        el('p', {}, btn(me ? 'Update weight or details' : 'Add my details', () => details(me), 'pri')))),
-      el('p', { className: 'm', textContent: 'Food data: New Zealand Food Composition Database (Bioeconomy Science Institute and Ministry of Health), subject to the terms at foodcomposition.co.nz/terms. Packaged food: Open Food Facts (ODbL).' })];
+        el('p', {}, btn(me ? 'Update weight or details' : 'Add my details', () => details(me), 'pri')))
+    };
+    const credit = el('p', { className: 'm small', textContent: 'Food data: New Zealand Food Composition Database (Bioeconomy Science Institute and Ministry of Health), subject to the terms at foodcomposition.co.nz/terms. Packaged food: Open Food Facts (ODbL).' });
+    if (!narrow) return [meters, el('div', { className: 'cols' }, C.add, C.eaten, C.drinks, C.move, C.meals, C.goal), credit];
+    const parts = { Food: [C.add, C.eaten, C.meals, credit], Move: [C.move], Drinks: [C.drinks], Goal: [C.goal] };
+    return [meters, tabs('Body', Object.keys(parts)), ...parts[sub] || parts.Food];
   }
-  return { page, goals, search, per100, scale, burned };
+  return { page, goals, search, per100, scale, burned, summary, focusSearch, stdOf };
 })();
 if (typeof module !== 'undefined') module.exports = Body;
