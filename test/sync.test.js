@@ -1,0 +1,21 @@
+// Two devices against a fake server that, like Postgres, reorders JSON keys.
+const L=require('../logic'),S=require('../sync'),mk=require('../actions'),a=require('assert');
+const db=new Map();let clock=Date.parse('2026-12-08T00:00:00Z');
+global.fetch=async(u,o={})=>{const res=b=>({ok:true,text:async()=>b===undefined?'':JSON.stringify(b)});
+ if(u.includes('/auth/'))return res({access_token:'a',refresh_token:'r',expires_in:3600});
+ if(o.method==='POST'){for(const r of JSON.parse(o.body))db.set(r.id,{...r,body:Object.fromEntries(Object.entries(r.body).reverse()),updated_at:new Date(clock+=1000).toISOString()});return res();}
+ const from=new URL(u).searchParams.get('updated_at').slice(4);return res([...db.values()].filter(r=>r.updated_at>=from));};
+(async()=>{
+ const dev=async()=>{const d=L.blank();d.sync=await S.signIn({url:'https://x.supabase.co',key:'k',email:'e',password:'p'});let n=0;return{d,act:mk(()=>d,()=>'id'+Math.random()),go:()=>S.run(()=>d,()=>{})}};
+ const pc=await dev(),ph=await dev();
+ pc.act.save({title:'teeth',unit:'days',every:1,weekdays:[],due:L.stamp(new Date()),carry:true});
+ pc.act.save({title:'once',unit:'once',every:1,weekdays:[],due:L.stamp(new Date()),carry:true});
+ await pc.go();await ph.go();a.equal(ph.d.tasks.length,2);
+ const [t,o]=[ph.d.tasks.find(x=>x.title==='teeth'),ph.d.tasks.find(x=>x.title==='once')];
+ ph.act.done(t.id);ph.act.done(o.id);await ph.go();await pc.go();
+ a.equal(pc.d.tasks.length,1);a.equal(pc.d.log.length,2);a.equal(pc.d.tasks[0].due,ph.d.tasks[0].due);
+ const before=clock;await pc.go();await ph.go();a.equal(clock,before,'nothing should be re-pushed');
+ pc.act.remove(pc.d.tasks[0].id);await pc.go();await ph.go();a.equal(ph.d.tasks.length,0);
+ ph.act.alarm({label:'wake',time:'07:00',days:[0,1,2,3,4,5,6],on:true,urgency:'mid',everyMins:10});await ph.go();await pc.go();a.equal(pc.d.alarms.length,1);
+ const s=L.schedule(pc.d,new Date());a.ok(s.filter(x=>x.kind==='alarm').length>20);a.ok(s.some(x=>x.kind==='sync'));
+ console.log('sync ok');})();

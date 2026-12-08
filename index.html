@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Planner</title>
+<style>
+:root{--bg:#12151a;--p:#1b2028;--l:#2c333f;--t:#eef1f5;--m:#9aa5b4;--a:#6cb6ff;--w:#ffb454;--g:#7ee2a8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px "Segoe UI",system-ui,sans-serif;display:flex;height:100vh}
+nav{width:180px;padding:20px 12px;border-right:1px solid var(--l);display:flex;flex-direction:column;gap:6px}
+main{flex:1;padding:28px;overflow:auto}h1{margin:0 0 16px;font-size:26px}h2{margin:0 0 6px;font-size:16px}
+button,input,select{font:inherit;color:var(--t);background:var(--bg);border:1px solid var(--l);border-radius:8px;min-height:40px;padding:0 12px}
+button{cursor:pointer;font-weight:600}button.pri{background:var(--a);color:var(--bg);border-color:var(--a)}nav button{text-align:left;border:0;background:none}nav button.on{background:var(--l)}
+.stats{display:flex;gap:16px;margin-bottom:16px}.stat,.card{background:var(--p);border:1px solid var(--l);border-radius:12px;padding:16px}.stat{flex:1}.stat b{display:block;font-size:26px;color:var(--a)}.m{color:var(--m)}.w{color:var(--w)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start}
+.row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--l);padding:10px 0}.row>div{flex:1}.row strong{display:block;font-size:15px}
+dialog{background:var(--p);color:var(--t);border:1px solid var(--l);border-radius:12px;width:440px;padding:20px}dialog::backdrop{background:#000a}
+label{display:block;margin:10px 0 4px;color:var(--m)}label.inl{display:inline-block;margin:0 10px 0 0;color:var(--t)}label.inl input,input[type=checkbox]{min-height:0}
+.full{width:100%}.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+@media (max-width:700px){body{flex-direction:column-reverse}nav{width:auto;flex-direction:row;overflow-x:auto;padding:6px;border:0;border-top:1px solid var(--l)}nav button{white-space:nowrap;flex:none}main{padding:16px}.stats{flex-wrap:wrap;gap:8px}.stat{flex:1 1 40%;padding:10px}.cols{grid-template-columns:1fr}.row{flex-wrap:wrap}.row>div{flex-basis:100%}dialog{width:94vw}}
+</style></head>
+<body><nav></nav><main></main><dialog></dialog><script src="logic.js"></script><script src="actions.js"></script><script src="ui.js"></script></body></html>

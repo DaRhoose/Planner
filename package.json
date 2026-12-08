@@ -1,0 +1,47 @@
+{
+  "name": "planner",
+  "productName": "Planner",
+  "description": "Personal planner",
+  "author": "DaRhoose",
+  "version": "0.4.0",
+  "main": "main.js",
+  "private": true,
+  "repository": "github:DaRhoose/Planner",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/logic.test.js && node test/sync.test.js"
+  },
+  "build": {
+    "appId": "nz.personal.planner",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "ui.js",
+      "logic.js",
+      "actions.js",
+      "sync.js",
+      "icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "artifactName": "Planner-Setup.exe",
+      "oneClick": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "DaRhoose",
+      "repo": "Planner"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,52 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node test/logic.test.js && node test/sync.test.js
+      - run: sudo apt-get update && sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
+      - name: Build and sign the phone app
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEY_B64" || { echo "Add the ANDROID_KEYSTORE_B64 secret first"; exit 1; }
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/key"
+          sed -i "s/versionCode=\"[0-9]*\" android:versionName=\"[^\"]*\"/versionCode=\"$((100 + GITHUB_RUN_NUMBER))\" android:versionName=\"0.4.$GITHUB_RUN_NUMBER\"/" android/AndroidManifest.xml
+          KEYSTORE="$RUNNER_TEMP/key" bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: dist/Planner.apk }
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm version "0.4.$env:GITHUB_RUN_NUMBER" --no-git-tag-version
+      - run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/Planner-Setup.exe
+            dist/Planner-Setup.exe.blockmap
+            dist/latest.yml
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: gh release create "v0.4.$GITHUB_RUN_NUMBER" out/* --repo "$GITHUB_REPOSITORY" --title "Planner 0.4.$GITHUB_RUN_NUMBER" --notes "Automatic build" --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
