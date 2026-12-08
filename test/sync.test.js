@@ -20,4 +20,10 @@ global.fetch=async(u,o={})=>{const res=b=>({ok:true,text:async()=>b===undefined?
  const s=L.schedule(pc.d,new Date());a.ok(s.filter(x=>x.kind==='alarm').length>20);a.ok(s.some(x=>x.kind==='sync'));
  ph.act.journal({id:'j1',at:'2026-12-08T01:00',mod:1,box:{salt:'s',iv:'i',ct:'c'}});await ph.go();await pc.go();a.equal(pc.d.journal[0].box.ct,'c');
  ph.act.put({list:'food',item:{id:'f1',name:'x',kcal:1}});await ph.go();await pc.go();a.equal(pc.d.food.length,1);pc.act.drop({list:'food',id:'f1'});await pc.go();await ph.go();a.equal(ph.d.food.length,0);
+ // Lunch and exercise on the phone, dinner on the PC: both end up with the lot.
+ ph.act.put({list:'food',item:{id:'lunch',at:'2026-12-08T12:00',kcal:600}});ph.act.put({list:'exercise',item:{id:'walk',at:'2026-12-08T17:00',mins:30,kcal:200}});
+ pc.act.put({list:'food',item:{id:'dinner',at:'2026-12-08T18:00',kcal:800}});pc.act.put({list:'meals',item:{id:'m1',name:'combo',kcal:900}});pc.act.put({list:'profile',item:{id:'me',weight:90}});
+ await ph.go();await pc.go();await ph.go();
+ for(const k of ['food','exercise','meals','profile'])a.deepEqual(ph.d[k].map(x=>x.id).sort(),pc.d[k].map(x=>x.id).sort(),k);
+ a.equal(ph.d.food.length,2);a.equal(pc.d.exercise[0].kcal,200);a.equal(ph.d.profile[0].weight,90);
  console.log('sync ok');})();

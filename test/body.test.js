@@ -8,5 +8,6 @@ a.equal(B.scale(B.per100(bagel), 1).kcal, Math.round(bagel[1][0] / 4.184));
 const g = B.goals({ sex: 'male', age: 30, height: 180, weight: 90, goal: 80, activity: 1.375, rate: 0.5 });
 a.equal(g.rest, 1880); a.equal(g.burn, 2585); a.equal(g.kcal, 2040); a.equal(g.p, 128); a.ok(g.weeks >= 20 && g.weeks <= 21);
 a.equal(B.goals({ sex: 'male', age: 30, height: 170, weight: 60, goal: 50, activity: 1.2, rate: 1 }).kcal, 1500);
+a.equal(B.burned(4.3, 90, 30), 203);
 console.log('body ok');
 for (const f of F) for (const v of Object.values(B.scale(B.per100(f), 1.5))) a.ok(Number.isFinite(v), f[0]);
