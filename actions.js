@@ -19,6 +19,19 @@
         const all = get()[list], row = { ...item, id: item.id || uuid(), mod: Date.now() }, i = all.findIndex(x => x.id === row.id);
         if (i >= 0) all[i] = row; else all.push(row);
       },
+      health(days) {
+        let changed = false;
+        for (const [id, v] of Object.entries(days)) {
+          const all = get().health, i = all.findIndex(x => x.id === id);
+          // A reading that failed to come back must not wipe what was already there.
+          const old = all[i] || {}, next = { id, steps: v.steps || old.steps || 0, kcal: v.kcal || old.kcal || 0, metres: v.metres || old.metres || 0, walks: v.walks || old.walks || [] };
+          const same = i >= 0 && ['steps', 'kcal', 'metres'].every(k => all[i][k] === next[k]) && JSON.stringify(all[i].walks.map(w => [w.start, w.mins, w.kcal])) === JSON.stringify(next.walks.map(w => [w.start, w.mins, w.kcal]));
+          if (same) continue;
+          next.mod = Date.now(); changed = true;
+          if (i >= 0) all[i] = next; else all.push(next);
+        }
+        return changed;
+      },
       drop({ list, id }) { if (['food', 'meals', 'exercise'].includes(list)) get()[list] = get()[list].filter(x => x.id !== id); },
       journal(e) { const list = get().journal, i = list.findIndex(x => x.id === e.id); if (i >= 0) list[i] = e; else list.push(e); },
       secret: box => { get().secret = box; },

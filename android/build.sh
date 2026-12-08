@@ -11,7 +11,14 @@ sed 's#<script src="actions.js"></script>#<script src="actions.js"></script><scr
 openssl pkcs12 -in "$KEY" -passin pass:planner-local -nokeys | openssl x509 -pubkey -noout | openssl pkey -pubin -outform DER -out $OUT/screens.pub
 cp $OUT/screens.pub $OUT/assets/
 aapt package -f -m -J $OUT/gen -M AndroidManifest.xml -S res -I $JAR --min-sdk-version 26 --target-sdk-version 34
-javac -nowarn --release 8 -classpath $JAR -d $OUT/classes $(find src $OUT/gen -name '*.java')
+# The watch link needs the Android 14 platform to compile. Without it, build with a stand-in (local checks only).
+SOURCES=$(find src $OUT/gen -name '*.java')
+if [ -z "$PLATFORM_JAR" ]; then
+  [ -z "$CI" ] || { echo "PLATFORM_JAR is not set"; exit 1; }
+  SOURCES="$(echo "$SOURCES" | grep -v '/Health.java') stub/Health.java"
+fi
+javac -nowarn --release 8 -classpath "${PLATFORM_JAR:-$JAR}" -d $OUT/classes $SOURCES 2>$OUT/javac.log || {
+  cat $OUT/javac.log; grep 'error:' $OUT/javac.log | sed 's/^/::error::/'; exit 1; }
 dalvik-exchange --dex --min-sdk-version=26 --output=$OUT/classes.dex $OUT/classes
 aapt package -f -M AndroidManifest.xml -S res -A $OUT/assets -I $JAR --min-sdk-version 26 --target-sdk-version 34 -F $OUT/unsigned.apk
 (cd $OUT && aapt add unsigned.apk classes.dex >/dev/null)

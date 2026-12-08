@@ -77,7 +77,7 @@
     const m = now.getHours() * 60 + now.getMinutes(), mins = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
     return m >= mins(s.quietStart) && m < mins(s.quietEnd);
   }
-  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true } });
+  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], health: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true } });
   // Everything the phone needs to ring or buzz for in the next week.
   function schedule(data, now) {
     const out = [], end = now.getTime() + 7 * 86400000, gap = data.settings.remindMins * 60000;
@@ -110,7 +110,13 @@
     nags.sort((a, b) => a.at - b.at);
     out.sort((a, b) => a.at - b.at);
     if (data.sync) out.push({ key: 'sync', at: now.getTime() + 15 * 60000, kind: 'sync' });
-    return [...out.slice(0, 120), ...nags.slice(0, 300)];
+    // Evening catch-ups so the day's steps are all in before midnight.
+    const late = [];
+    for (let i = 0; i < 7; i++) for (const [h, m] of [[21, 0], [22, 0], [23, 0], [23, 59]]) {
+      const d = new Date(now); d.setDate(d.getDate() + i); d.setHours(h, m, 0, 0);
+      if (d > now) late.push({ key: `h|${day(d)}|${h}${m}`, at: d.getTime(), kind: 'sync' });
+    }
+    return [...out.slice(0, 120), ...nags.slice(0, 300), ...late];
   }
   const api = { schedule, day, stamp, next, rollover, complete, snooze, today, waiting, upcoming, isQuiet, blank };
   if (typeof module !== 'undefined') module.exports = api; else root.L = api;

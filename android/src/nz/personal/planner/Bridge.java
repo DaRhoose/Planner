@@ -10,8 +10,19 @@ import javax.crypto.spec.PBEKeySpec;
 public class Bridge {
   private final Context c;
   private final Runnable done;
-  Bridge(Context c, Runnable done) { this.c = c.getApplicationContext(); this.done = done; }
+  private final android.app.Activity screen;
+  Bridge(Context c, Runnable done) {
+    this.c = c.getApplicationContext(); this.done = done;
+    this.screen = c instanceof android.app.Activity ? (android.app.Activity) c : null;
+  }
   static SharedPreferences prefs(Context c) { return c.getSharedPreferences("planner", Context.MODE_PRIVATE); }
+  // 'none' on phones older than Android 14, 'ask' until the person allows it, then 'ok'.
+  @JavascriptInterface public String healthStatus() { return android.os.Build.VERSION.SDK_INT < 34 ? "none" : Health.allowed(c) ? "ok" : "ask"; }
+  @JavascriptInterface public void healthConnect() {
+    if (screen == null || android.os.Build.VERSION.SDK_INT < 34) return;
+    screen.runOnUiThread(new Runnable() { public void run() { screen.requestPermissions(Health.PERMISSIONS, 2); } });
+  }
+  @JavascriptInterface public String healthRead(int days) { return healthStatus().equals("ok") ? Health.read(c, days) : "{}"; }
   @JavascriptInterface public String load() { return prefs(c).getString("data", ""); }
   @JavascriptInterface public void save(String json) { prefs(c).edit().putString("data", json).commit(); }
   @JavascriptInterface public void schedule(String json) { Scheduler.apply(c, json); }

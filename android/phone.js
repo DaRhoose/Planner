@@ -5,10 +5,22 @@ let data = load(), locked = !!data.settings.pin, listener = () => {}, syncError 
 const actions = makeActions(() => data, () => Native.uuid());
 actions.pin = p => { if (!p) data.settings.pin = null; else { const salt = Native.uuid(); data.settings.pin = { salt, hash: Native.hash(p, salt) }; } };
 let update = null, checked = 0;
-const view = () => ({ food: locked ? [] : data.food, meals: locked ? [] : data.meals, exercise: locked ? [] : data.exercise, profile: locked ? [] : data.profile, journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: update?.version, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, phone: true, locked, tasks: locked ? [] : data.tasks, alarms: locked ? [] : data.alarms, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin }, screens: ['Phone'] });
+const view = () => ({ food: locked ? [] : data.food, meals: locked ? [] : data.meals, exercise: locked ? [] : data.exercise, profile: locked ? [] : data.profile, health: locked ? [] : data.health, watch: watch(), journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: update?.version, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, phone: true, locked, tasks: locked ? [] : data.tasks, alarms: locked ? [] : data.alarms, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin }, screens: ['Phone'] });
 function commit() { L.rollover(data, new Date()); Native.save(JSON.stringify(data)); Native.schedule(JSON.stringify(L.schedule(data, new Date()))); }
 const store = () => Native.save(JSON.stringify(data));
+// Older installs of the app have no watch link, so ask before using it.
+const watch = () => Native.healthStatus ? Native.healthStatus() : 'update';
+function readWatch(days) {
+  if (watch() !== 'ok') return false;
+  data = load();
+  const changed = actions.health(JSON.parse(Native.healthRead(days)));
+  if (changed) store();
+  return changed;
+}
+let walked = 0;
 function doSync() {
+  // Today every couple of minutes; the past week when the app is opened, to fill any gaps.
+  if (Date.now() - walked > 110000) { walked = Date.now(); if (readWatch(2)) listener(view()); }
   if (!data.sync) return Promise.resolve();
   return syncing ||= Sync.run(() => (data = load()), store)
     .then(() => { syncError = ''; syncLast = new Date().toLocaleTimeString('en-NZ'); }, e => { syncError = 'Sync problem: ' + e.message; })
@@ -20,6 +32,7 @@ window.api = {
   act: async (name, arg) => {
     if (name === 'unlock') { const p = data.settings.pin; if (p && Native.hash(String(arg), p.salt) === p.hash) locked = false; listener(view()); return !locked; }
     if (name === 'lock') { locked = !!data.settings.pin; listener(view()); return true; }
+    if (name === 'connectWatch') { Native.healthConnect(); return true; }
     if (name === 'installUpdate') { if (update) Native.open(update.url); return true; }
     if (locked) return false;
     if (name === 'signIn') return Sync.signIn(arg).then(async x => { data = load(); data.sync = x; store(); await doSync(); return true; }, e => e.message);
@@ -29,7 +42,7 @@ window.api = {
     const r = actions[name](arg); commit(); listener(view()); setTimeout(doSync, 500); return r !== false;
   }
 };
-window.appResumed = () => { data = load(); commit(); listener(view()); doSync(); checkUpdate(); };
+window.appResumed = () => { data = load(); readWatch(7); walked = Date.now(); commit(); listener(view()); doSync(); checkUpdate(); };
 async function checkUpdate() {
   if (Date.now() - checked < 60 * 60000) return;
   checked = Date.now();

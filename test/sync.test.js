@@ -26,4 +26,8 @@ global.fetch=async(u,o={})=>{const res=b=>({ok:true,text:async()=>b===undefined?
  await ph.go();await pc.go();await ph.go();
  for(const k of ['food','exercise','meals','profile'])a.deepEqual(ph.d[k].map(x=>x.id).sort(),pc.d[k].map(x=>x.id).sort(),k);
  a.equal(ph.d.food.length,2);a.equal(pc.d.exercise[0].kcal,200);a.equal(ph.d.profile[0].weight,90);
+ // Watch readings taken on the phone appear on the PC, and an unchanged reading is not sent again.
+ const walk={'2026-12-08':{steps:5000,kcal:210,walks:[{name:'Walk',start:1,mins:30,kcal:150}]}};
+ a.equal(ph.act.health(walk),true);await ph.go();await pc.go();a.equal(pc.d.health[0].steps,5000);a.equal(ph.act.health(walk),false);
+ walk['2026-12-08'].steps=8000;ph.act.health(walk);await ph.go();await pc.go();a.equal(pc.d.health.length,1);a.equal(pc.d.health[0].steps,8000);
  console.log('sync ok');})();

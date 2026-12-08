@@ -20,7 +20,7 @@ jobs:
           test -n "$KEY_B64" || { echo "Add the ANDROID_KEYSTORE_B64 secret first"; exit 1; }
           echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/key"
           sed -i "s/versionCode=\"[0-9]*\" android:versionName=\"[^\"]*\"/versionCode=\"$((100 + GITHUB_RUN_NUMBER))\" android:versionName=\"0.4.$GITHUB_RUN_NUMBER\"/" android/AndroidManifest.xml
-          KEYSTORE="$RUNNER_TEMP/key" bash android/build.sh
+          PLATFORM_JAR="$ANDROID_HOME/platforms/android-34/android.jar" KEYSTORE="$RUNNER_TEMP/key" bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: android

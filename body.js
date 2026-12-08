@@ -34,7 +34,7 @@ const Body = (() => {
   // MET values (effort compared with sitting still), rounded from the Compendium of Physical Activities.
   const MOVES = [['Walk, easy', 3], ['Walk, brisk', 4.3], ['Hike', 6]];
   const burned = (met, kg, mins) => Math.round(met * 3.5 * kg / 200 * mins);
-  let move = 'Walk, brisk', mins = '';
+  let move = 'Walk, brisk', mins = '', handOpen = false;
   let q = '', picked = null, online = [], note = '', recipe = [];
   const num = (value, ph) => el('input', { type: 'number', min: 0, step: 'any', value: value ?? '', placeholder: ph || '' });
   const logFood = (name, qty, n, more) => act('put', { list: 'food', item: { at: L.stamp(new Date()), name, qty, ...n, ...more } });
@@ -151,9 +151,20 @@ const Body = (() => {
       const item = { at: L.stamp(new Date()), name, mins: +mins, ...(me ? { kcal: burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins) } : {}) };
       mins = ''; act('put', { list: 'exercise', item });
     };
-    const moved = S.exercise.filter(x => x.at.startsWith(day)), since = L.day(new Date(Date.now() - 6 * 864e5));
-    const week = S.exercise.filter(x => x.at.slice(0, 10) >= since);
-    const tally = list => `${list.reduce((n, x) => n + x.mins, 0)} minutes, about ${list.reduce((n, x) => n + (x.kcal || 0), 0)} kcal`;
+    const since = L.day(new Date(Date.now() - 6 * 864e5)), watch = S.health.find(x => x.id === day);
+    const moved = S.exercise.filter(x => x.at.startsWith(day));
+    const sumUp = (watched, typed) => {
+      const all = [...watched.flatMap(d => d.walks), ...typed];
+      return `${all.reduce((n, x) => n + x.mins, 0)} minutes of walks, about ${all.reduce((n, x) => n + (x.kcal || 0), 0)} kcal`;
+    };
+    const week = S.health.filter(x => x.id >= since), steps = week.reduce((n, d) => n + d.steps, 0);
+    const clock = ms => new Date(ms).toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' });
+    const km = m => m ? `, ${(m / 1000).toFixed(1)} km` : '';
+    const link = S.watch === 'ask' ? el('p', {}, btn('Connect my watch', () => act('connectWatch'), 'pri'))
+      : S.watch === 'update' ? el('p', { className: 'm', textContent: 'Install the app update to connect your watch.' })
+      : watch ? '' : el('p', { className: 'm', textContent: S.watch === 'none' ? 'This phone is too old for the watch link.' : 'No steps from your watch yet today.' });
+    const byHand = el('details', { open: handOpen }, el('summary', { textContent: 'Add a walk by hand' }), field('Activity', kind), field('Minutes', length), estimate, el('p', {}, btn('Log walk', logMove)));
+    byHand.ontoggle = () => { handOpen = byHand.open; };
 
     return [el('h1', { textContent: 'Body' }), stats, el('div', { className: 'cols' },
       el('section', { className: 'card' }, el('h2', { textContent: 'Add food or drink' }), box,
@@ -165,10 +176,12 @@ const Body = (() => {
         return info(m.name, line(m) + (m.src ? ` · ${m.src}` : ''), times, btn('Log', () => { const n = parseFloat(times.value) || 0; if (n) logFood(m.name, `x ${n}`, scale(m, n), { src: m.src }); }, 'pri'), del('meals', m.id));
       }), S.meals.length ? '' : el('p', { className: 'm', textContent: 'Save your usuals here and log them in one tap.' })),
       el('section', { className: 'card' }, el('h2', { textContent: 'Exercise today' }),
-        ...moved.map(x => info(x.name, `${x.mins} minutes${x.kcal ? `, about ${x.kcal} kcal` : ''}`, del('exercise', x.id))),
-        field('Activity', kind), field('Minutes', length), estimate, el('p', {}, btn('Log exercise', logMove, 'pri')),
-        el('p', { textContent: `Today: ${tally(moved)}.` }), el('p', { className: 'm', textContent: `Last 7 days: ${tally(week)}.` }),
-        el('p', { className: 'm', textContent: 'Estimates. Your food target already allows for your activity level, so these are not added to it.' })),
+        watch ? el('p', { textContent: `${watch.steps.toLocaleString('en-NZ')} steps${km(watch.metres)}${watch.kcal ? `, ${watch.kcal} active kcal` : ''}` }) : '', link,
+        ...(watch?.walks || []).map(w => info(`${w.name} at ${clock(w.start)}`, `${w.mins} minutes${km(w.metres)}${w.kcal ? `, about ${w.kcal} kcal` : ''} · Watch`)),
+        ...moved.map(x => info(x.name, `${x.mins} minutes${x.kcal ? `, about ${x.kcal} kcal` : ''} · By hand`, del('exercise', x.id))),
+        el('p', { textContent: `Today: ${sumUp(watch ? [watch] : [], moved)}.` }),
+        el('p', { className: 'm', textContent: `Last 7 days: ${steps.toLocaleString('en-NZ')} steps, ${sumUp(week, S.exercise.filter(x => x.at.slice(0, 10) >= since))}.` }),
+        byHand, el('p', { className: 'm', textContent: 'Your food target already allows for your activity level, so exercise is not added to it.' })),
       el('section', { className: 'card' }, el('h2', { textContent: 'My goal' }), ...(g ? [
         el('p', { textContent: `Eat about ${g.kcal} kcal a day. Protein ${g.p} g, carbs ${g.c} g, fat ${g.f} g, fibre ${g.fib} g.` }),
         el('p', { className: 'm', textContent: g.weeks ? `About ${g.rate} kg a week, reaching ${me.goal} kg in roughly ${g.weeks} weeks.` : 'Set to hold your current weight.' }),

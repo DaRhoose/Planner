@@ -176,6 +176,6 @@ const receive = s => {
   // Background syncs must not wipe what is being typed in the journal.
   const entries = s.journal.map(e => e.id + e.mod).join() + !!s.secret + s.locked, unchanged = entries === journalSeen; journalSeen = entries;
   if (tab === 'Journal' && unchanged) return;
-  const eaten = JSON.stringify([s.food, s.meals, s.exercise, s.profile, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
+  const eaten = JSON.stringify([s.food, s.meals, s.exercise, s.profile, s.health, s.watch, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
   if (tab === 'Body' && still) return; if (!was && !s.locked && (dlg.open || (tab === 'Settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
 api.onState(receive); api.state().then(receive);
