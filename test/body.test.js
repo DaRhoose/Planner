@@ -1,0 +1,12 @@
+const a = require('assert'), vm = require('vm'), fs = require('fs');
+const ctx = {}; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../foods.js', 'utf8') + fs.readFileSync(__dirname + '/../body.js', 'utf8').replace(/if \(typeof module.*\n/, '') + ';this.B = Body; this.F = FOODS;', ctx);
+const { B, F } = ctx;
+a.ok(F.length > 1000);
+const bagel = B.search('bagels white toasted'.replace('bagels', 'bagel'))[0]; a.ok(bagel);
+a.equal(B.scale(B.per100(bagel), 1).kcal, Math.round(bagel[1][0] / 4.184));
+const g = B.goals({ sex: 'male', age: 30, height: 180, weight: 90, goal: 80, activity: 1.375, rate: 0.5 });
+a.equal(g.rest, 1880); a.equal(g.burn, 2585); a.equal(g.kcal, 2040); a.equal(g.p, 128); a.ok(g.weeks >= 20 && g.weeks <= 21);
+a.equal(B.goals({ sex: 'male', age: 30, height: 170, weight: 60, goal: 50, activity: 1.2, rate: 1 }).kcal, 1500);
+console.log('body ok');
+for (const f of F) for (const v of Object.values(B.scale(B.per100(f), 1.5))) a.ok(Number.isFinite(v), f[0]);

@@ -1,12 +1,10 @@
 // Two-way sync with the user's own Supabase table. Newest user change wins.
 (function (root) {
   const stable = v => v && typeof v === 'object' ? Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
-  const LIST = { task: 'tasks', alarm: 'alarms', journal: 'journal' };
+  const LIST = { task: 'tasks', alarm: 'alarms', journal: 'journal', food: 'food', meals: 'meals', exercise: 'exercise', profile: 'profile' };
   const logId = l => `log:${l.taskId}|${l.type}|${l.type === 'done' ? l.due || l.at : l.at}`;
   const local = d => new Map([
-    ...d.tasks.map(t => ['task:' + t.id, { kind: 'task', body: t }]),
-    ...d.alarms.map(a => ['alarm:' + a.id, { kind: 'alarm', body: a }]),
-    ...d.journal.map(j => ['journal:' + j.id, { kind: 'journal', body: j }]),
+    ...Object.entries(LIST).flatMap(([kind, list]) => d[list].map(x => [`${kind}:${x.id}`, { kind, body: x }])),
     ...d.log.map(l => [logId(l), { kind: 'log', body: l }])]);
   async function call(url, opts) {
     const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(7000) });
@@ -36,9 +34,8 @@
     for (const r of rows) {
       if (r.updated_at > s.since) s.since = r.updated_at;
       if (r.deleted) {
-        if (r.kind === 'task') data.tasks = data.tasks.filter(t => 'task:' + t.id !== r.id);
-        if (r.kind === 'alarm') data.alarms = data.alarms.filter(a => 'alarm:' + a.id !== r.id);
-        if (r.kind === 'journal') data.journal = data.journal.filter(j => 'journal:' + j.id !== r.id);
+        const list = LIST[r.kind];
+        if (list) data[list] = data[list].filter(x => `${r.kind}:${x.id}` !== r.id);
         mine.delete(r.id); delete s.shadow[r.id]; continue;
       }
       if (gone(r.id)) continue;

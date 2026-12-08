@@ -13,7 +13,7 @@ const every = t => t.unit === 'once' ? 'One off' : t.unit === 'weekdays' ? t.wee
 function modal(title, body, ok, onOk) {
   const err = el('div', { className: 'w' });
   dlg.replaceChildren(el('h2', { textContent: title }), ...body, err, el('div', { className: 'acts' }, btn('Cancel', () => dlg.close()),
-    btn(ok, async () => { const msg = await onOk(); if (msg) err.textContent = msg; else dlg.close(); }, 'pri')));
+    btn(ok, async () => { const msg = await onOk(); if (msg) err.textContent = msg; else { dlg.close(); draw(); } }, 'pri')));
   dlg.showModal();
 }
 const field = (label, input) => { input.classList.add('full'); return el('div', {}, el('label', { textContent: label }), input); };
@@ -75,6 +75,7 @@ function editAlarm(a) {
 }
 const pages = {
   Journal: () => J.page(),
+  Body: () => Body.page(),
   Alarms() {
     return [el('h1', { textContent: 'Alarms' }), S.phone ? null : el('p', { className: 'm', textContent: 'Alarms ring on your phone only. ' }),
       el('p', {}, btn('+ Add alarm', () => editAlarm(), 'pri')),
@@ -148,7 +149,7 @@ function draw() {
   }
   nav.hidden = false;
   const muted = Date.now() < S.settings.muteUntil, off = S.settings.dayOff === L.day(new Date());
-  nav.replaceChildren(...['Today', 'Journal', 'Timeline', 'All tasks', 'Alarms', 'History', 'Settings'].map(p => btn(p, () => { tab = p; draw(); main.scrollTop = 0; }, p === tab ? 'on' : '')), el('div', { style: 'flex:1' }),
+  nav.replaceChildren(...['Today', 'Body', 'Journal', 'Timeline', 'All tasks', 'Alarms', 'History', 'Settings'].map(p => btn(p, () => { tab = p; draw(); main.scrollTop = 0; }, p === tab ? 'on' : '')), el('div', { style: 'flex:1' }),
     !S.phone && L.isQuiet(S, new Date()) ? el('p', { className: 'm', textContent: 'Quiet hours: no popups' }) : '',
     S.phone ? '' : btn(muted ? 'Unmute' : 'Mute 1 hour', () => act('mute', muted ? 0 : 1)),
     S.phone ? '' : btn(off ? 'Back to work day' : 'Today is a day off', () => act('dayOff', !off)),
@@ -157,7 +158,7 @@ function draw() {
   const y = main.scrollTop; main.replaceChildren(...pages[tab]()); main.scrollTop = y;
 }
 // Do not redraw under the user's hands (open dialog, or typing in settings).
-let seen = '', journalSeen = '';
+let seen = '', journalSeen = '', bodySeen = '';
 const popup = document.body.appendChild(el('dialog'));
 function updatePopup(s) {
   if (!s.updatePrompt || s.locked) { if (popup.open) popup.close(); return; }
@@ -174,5 +175,7 @@ const receive = s => {
   if (tab === 'Settings' && same) return;
   // Background syncs must not wipe what is being typed in the journal.
   const entries = s.journal.map(e => e.id + e.mod).join() + !!s.secret + s.locked, unchanged = entries === journalSeen; journalSeen = entries;
-  if (tab === 'Journal' && unchanged) return; if (!was && !s.locked && (dlg.open || (tab === 'Settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
+  if (tab === 'Journal' && unchanged) return;
+  const eaten = JSON.stringify([s.food, s.meals, s.exercise, s.profile, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
+  if (tab === 'Body' && still) return; if (!was && !s.locked && (dlg.open || (tab === 'Settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
 api.onState(receive); api.state().then(receive);

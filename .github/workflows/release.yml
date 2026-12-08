@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: node test/logic.test.js && node test/sync.test.js
+      - run: node test/logic.test.js && node test/sync.test.js && node test/body.test.js
       - run: sudo apt-get update && sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
       - name: Build and sign the phone app
         env:

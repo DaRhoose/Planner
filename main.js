@@ -22,7 +22,7 @@ function save() {
   fs.renameSync(file + '.tmp', file);
 }
 const hash = (pin, salt) => crypto.scryptSync(pin, salt, 32).toString('hex');
-const view = () => ({ updatePrompt: askToUpdate(), journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: updateReady, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, locked, alarms: locked ? [] : data.alarms, tasks: locked ? [] : data.tasks, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin },
+const view = () => ({ food: locked ? [] : data.food, meals: locked ? [] : data.meals, exercise: locked ? [] : data.exercise, profile: locked ? [] : data.profile, updatePrompt: askToUpdate(), journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: updateReady, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, locked, alarms: locked ? [] : data.alarms, tasks: locked ? [] : data.tasks, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin },
   screens: screen.getAllDisplays().map((d, i) => `Screen ${i + 1} (${d.size.width} x ${d.size.height})`) });
 const push = () => win && !win.isDestroyed() && win.webContents.send('state', view());
 function lock() { if (data.settings.pin) { locked = true; push(); } }

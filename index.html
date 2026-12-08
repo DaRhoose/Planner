@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.anthropic.com; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.anthropic.com https://*.openfoodfacts.org; style-src 'self' 'unsafe-inline'">
 <title>Planner</title>
 <style>
 :root{--bg:#12151a;--p:#1b2028;--l:#2c333f;--t:#eef1f5;--m:#9aa5b4;--a:#6cb6ff;--w:#ffb454;--g:#7ee2a8}
@@ -18,4 +18,4 @@ label{display:block;margin:10px 0 4px;color:var(--m)}label.inl{display:inline-bl
 @media (max-width:700px){body{flex-direction:column-reverse}nav{width:auto;flex-direction:row;overflow-x:auto;padding:6px;border:0;border-top:1px solid var(--l)}nav button{white-space:nowrap;flex:none}main{padding:16px}.stats{flex-wrap:wrap;gap:8px}.stat{flex:1 1 40%;padding:10px}.cols{grid-template-columns:1fr}.row{flex-wrap:wrap}.row>div{flex-basis:100%}dialog{width:94vw}}
 textarea{width:100%;min-height:130px;font:inherit;color:var(--t);background:var(--bg);border:1px solid var(--l);border-radius:8px;padding:10px;margin-top:8px}.say{white-space:pre-wrap}.reply{background:var(--l);border-radius:8px;padding:10px}.card>div>button.full{display:block;text-align:left;margin-bottom:6px}
 </style></head>
-<body><nav></nav><main></main><dialog></dialog><script src="logic.js"></script><script src="actions.js"></script><script src="journal.js"></script><script src="ui.js"></script></body></html>
+<body><nav></nav><main></main><dialog></dialog><script src="logic.js"></script><script src="actions.js"></script><script src="foods.js"></script><script src="body.js"></script><script src="journal.js"></script><script src="ui.js"></script></body></html>
