@@ -8,6 +8,8 @@ OUT=$(mktemp -d)
 mkdir -p $OUT/gen $OUT/classes $OUT/assets
 cp ../sync.js ../logic.js ../actions.js ../ui.js phone.js bg.js bg.html $OUT/assets/
 sed 's#<script src="actions.js"></script>#<script src="actions.js"></script><script src="sync.js"></script><script src="phone.js"></script>#;/Content-Security-Policy/d' ../index.html > $OUT/assets/index.html
+openssl pkcs12 -in "$KEY" -passin pass:planner-local -nokeys | openssl x509 -pubkey -noout | openssl pkey -pubin -outform DER -out $OUT/screens.pub
+cp $OUT/screens.pub $OUT/assets/
 aapt package -f -m -J $OUT/gen -M AndroidManifest.xml -S res -I $JAR --min-sdk-version 26 --target-sdk-version 34
 javac -nowarn --release 8 -classpath $JAR -d $OUT/classes $(find src $OUT/gen -name '*.java')
 dalvik-exchange --dex --min-sdk-version=26 --output=$OUT/classes.dex $OUT/classes
@@ -16,3 +18,9 @@ aapt package -f -M AndroidManifest.xml -S res -A $OUT/assets -I $JAR --min-sdk-v
 zipalign -f 4 $OUT/unsigned.apk $OUT/aligned.apk
 apksigner sign --ks "$KEY" --ks-pass pass:planner-local --v4-signing-enabled false --out "$APK" $OUT/aligned.apk
 apksigner verify "$APK" && echo APK ok
+# The signed screen bundle that installed apps download by themselves.
+DIST=$(dirname "$APK")
+VERSION=$(sed -n 's/.*versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml)
+node bundle.js $OUT/assets "$VERSION" "$DIST/screens.json"
+openssl pkcs12 -in "$KEY" -passin pass:planner-local -nocerts -nodes | openssl dgst -sha256 -sign /dev/stdin -out "$DIST/screens.sig" "$DIST/screens.json"
+openssl dgst -sha256 -verify <(openssl pkey -pubin -inform DER -in $OUT/screens.pub) -signature "$DIST/screens.sig" "$DIST/screens.json"

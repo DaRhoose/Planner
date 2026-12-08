@@ -35,11 +35,15 @@ async function checkUpdate() {
   checked = Date.now();
   try {
     const r = await (await fetch('https://api.github.com/repos/DaRhoose/Planner/releases/latest')).json();
-    const build = Number(r.tag_name.split('.').pop()), apk = r.assets.find(a => a.name === 'Planner.apk');
-    if (apk && 100 + build > Native.version()) { update = { version: r.tag_name, url: apk.browser_download_url }; listener(view()); }
+    const need = Number((r.body || '').match(/shell:(\d+)/)?.[1]), apk = r.assets.find(a => a.name === 'Planner.apk');
+    if (apk && need > Native.shell()) { update = { version: r.tag_name, url: apk.browser_download_url }; listener(view()); }
   } catch (e) { /* offline: try again later */ }
 }
 // Only while the app is on screen, not in the background runner.
-if (!location.pathname.endsWith('bg.html')) { setInterval(doSync, 30000); checkUpdate(); }
+if (!location.pathname.endsWith('bg.html')) {
+  setInterval(doSync, 30000); checkUpdate();
+  // Tell the app these screens loaded properly; if this never runs, it goes back to the built-in ones.
+  window.addEventListener('load', () => setTimeout(() => { if (document.querySelector('nav button, #pin')) Native.ready(); }, 300));
+}
 window.appPaused = () => { if (data.settings.pin) { locked = true; listener(view()); } };
 commit();

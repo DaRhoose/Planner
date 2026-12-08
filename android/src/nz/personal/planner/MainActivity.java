@@ -16,13 +16,15 @@ public class MainActivity extends Activity {
     web = new WebView(this);
     web.setFitsSystemWindows(true);
     web.getSettings().setJavaScriptEnabled(true);
+    web.getSettings().setAllowFileAccess(true);
     web.setWebChromeClient(new WebChromeClient());
     web.addJavascriptInterface(new Bridge(this, null), "Native");
     setContentView(web);
-    web.loadUrl("file:///android_asset/index.html");
+    web.loadUrl(Screens.start(this));
     if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
   }
   @Override protected void onResume() { super.onResume();
+    Screens.check(getApplicationContext());
     NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
     for (StatusBarNotification n : nm.getActiveNotifications()) if (n.getId() == 1) nm.cancel(n.getTag(), 1);
     web.evaluateJavascript("window.appResumed && appResumed()", null); }

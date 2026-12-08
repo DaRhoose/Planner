@@ -22,7 +22,12 @@ jobs:
           sed -i "s/versionCode=\"[0-9]*\" android:versionName=\"[^\"]*\"/versionCode=\"$((100 + GITHUB_RUN_NUMBER))\" android:versionName=\"0.4.$GITHUB_RUN_NUMBER\"/" android/AndroidManifest.xml
           KEYSTORE="$RUNNER_TEMP/key" bash android/build.sh
       - uses: actions/upload-artifact@v4
-        with: { name: android, path: dist/Planner.apk }
+        with:
+          name: android
+          path: |
+            dist/Planner.apk
+            dist/screens.json
+            dist/screens.sig
   windows:
     runs-on: windows-latest
     steps:
@@ -45,8 +50,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
-      - run: gh release create "v0.4.$GITHUB_RUN_NUMBER" out/* --repo "$GITHUB_REPOSITORY" --title "Planner 0.4.$GITHUB_RUN_NUMBER" --notes "Automatic build" --latest
+      - run: gh release create "v0.4.$GITHUB_RUN_NUMBER" out/* --repo "$GITHUB_REPOSITORY" --title "Planner 0.4.$GITHUB_RUN_NUMBER" --notes "Automatic build. shell:$(sed -n 's/.*SHELL = \([0-9]*\).*/\1/p' android/src/nz/personal/planner/Screens.java)" --latest
         env:
           GH_TOKEN: ${{ github.token }}

@@ -34,5 +34,7 @@ public class Bridge {
     if (!url.startsWith("https://github.com/DaRhoose/Planner/releases/")) return;
     c.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
   }
+  @JavascriptInterface public void ready() { Screens.ready(c); }
+  @JavascriptInterface public int shell() { return Screens.SHELL; }
   @JavascriptInterface public void finished() { if (done != null) done.run(); }
 }

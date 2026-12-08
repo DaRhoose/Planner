@@ -80,8 +80,9 @@ public class Receiver extends BroadcastReceiver {
       final boolean[] closed = {false};
       final Runnable close = new Runnable() { public void run() { if (!closed[0]) { closed[0] = true; w.destroy(); result.finish(); } } };
       w.getSettings().setJavaScriptEnabled(true);
+      w.getSettings().setAllowFileAccess(true);
       w.addJavascriptInterface(new Bridge(c, new Runnable() { public void run() { h.post(close); } }), "Native");
-      w.loadUrl("file:///android_asset/bg.html" + query);
+      w.loadUrl(Screens.url(c, "bg.html") + query);
       h.postDelayed(close, 9500);
     }});
   }
