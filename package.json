@@ -9,7 +9,7 @@
   "repository": "github:DaRhoose/Planner",
   "scripts": {
     "start": "electron .",
-    "test": "node test/logic.test.js && node test/sync.test.js && node test/body.test.js"
+    "test": "node test/logic.test.js && node test/sync.test.js && node test/body.test.js && node test/bank.test.js"
   },
   "build": {
     "appId": "nz.personal.planner",
@@ -26,6 +26,7 @@
       "body.js",
       "money.js",
       "graphs.js",
+      "bank.js",
       "icon.png"
     ],
     "win": {

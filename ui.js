@@ -222,11 +222,19 @@ const pages = {
           const err = await act('signIn', { url: url.value, key: key.value, email: email.value, password: pw.value });
           if (err !== true) msg.textContent = err || 'Could not sign in.'; else { document.activeElement.blur(); draw(); }
         }, 'pri')]));
-    const light = s.theme === 'light';
+    const light = s.theme === 'light', bk = S.bank;
+    const appTok = el('input', { type: 'password', placeholder: 'app_token_...' }), userTok = el('input', { type: 'password', placeholder: 'user_token_...' }), bmsg = el('p', { className: 'w', textContent: bk?.error || '' });
+    const bankCard = el('section', { className: 'card c-money' }, el('h2', { textContent: 'Bank feed' }), ...(S.phone ? [el('p', { className: 'm', textContent: 'Your bank feed runs from the PC. Transactions arrive here through sync.' })]
+      : bk ? [el('p', { textContent: bk.busy ? 'Checking the banks...' : bk.last ? `Last checked ${bk.last}.` : 'Not checked yet.' }), bmsg,
+          ...bk.accounts.map(a => el('label', { className: 'inl full' }, el('input', { type: 'checkbox', checked: a.on, onchange: e => act('bankAccount', { id: a.id, on: e.target.checked }) }), ` ${a.name}${a.bank ? ' (' + a.bank + ')' : ''}`)),
+          el('p', { className: 'm small', textContent: 'Untick savings or other accounts you do not want counted. Checks every 30 minutes.' }),
+          el('div', { className: 'actions' }, btn('Check now', () => act('bankSync'), 'pri'), btn('Disconnect', () => modal('Disconnect the bank feed?', [el('p', { textContent: 'Entries already brought in stay.' })], 'Disconnect', async () => { await act('bankDisconnect'); })))]
+      : [el('p', { className: 'm', textContent: 'From my.akahu.nz, Developers page. They are stored encrypted on this PC only.' }), field('App ID token', appTok), field('User access token', userTok), bmsg,
+          btn('Connect', async () => { bmsg.textContent = 'Connecting...'; const r = await act('bankConnect', { app: appTok.value, user: userTok.value }); if (r !== true) bmsg.textContent = r || 'Could not connect.'; }, 'pri')]));
     return [el('div', { className: 'cols' },
       el('section', { className: 'card' }, el('h2', { textContent: 'Look' }), el('p', {}, btn(light ? 'Switch to dark' : 'Switch to light', () => act('settings', { theme: light ? 'dark' : 'light' }), 'pri')),
         s.pin ? btn('Lock now', () => act('lock')) : ''),
-      syncCard,
+      syncCard, bankCard,
       el('section', { className: 'card' }, el('h2', { textContent: 'Reminders' }),
         ...(S.phone ? [field('Remind me again', rm)] : [field('Quiet from (Mon to Fri)', qs), field('Quiet until', qe), field('Remind me', rm), field('Open on', sc),
         el('p', {}, el('label', { className: 'inl' }, as, ' Start when the computer starts'))]),
@@ -294,7 +302,7 @@ const receive = s => {
   const was = S?.locked; S = s;
   updatePopup(s);
   // Leave a half-filled settings form alone unless something it shows has changed.
-  const key = JSON.stringify([s.locked, s.sync, s.settings]), same = key === seen; seen = key;
+  const key = JSON.stringify([s.locked, s.sync, s.settings, s.bank]), same = key === seen; seen = key;
   if (area === 'Settings' && same) return;
   // Background syncs must not wipe what is being typed in the journal.
   const entries = s.journal.map(e => e.id + e.mod).join() + !!s.secret + s.locked, unchanged = entries === journalSeen; journalSeen = entries;

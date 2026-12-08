@@ -58,7 +58,7 @@ const G = (() => {
     const health = S.health.filter(x => inR(x.id)), steps = health.reduce((n, x) => n + x.steps, 0);
     const walkMins = health.reduce((n, x) => n + x.walks.reduce((m, w) => m + w.mins, 0), 0) + S.exercise.filter(x => inR(x.at.slice(0, 10))).reduce((n, x) => n + x.mins, 0);
     const water = S.water.filter(x => inR(x.id)).reduce((n, x) => n + x.n, 0), std = round1(food.reduce((n, x) => n + (x.std || 0), 0));
-    const money = S.money.filter(x => inR(x.at)), spent = Money.total(money.filter(x => x.dir === 'out')), got = Money.total(money.filter(x => x.dir === 'in'));
+    const money = Money.real(S.money.filter(x => inR(x.at))), spent = Money.total(money.filter(x => x.dir === 'out')), got = Money.total(money.filter(x => x.dir === 'in'));
     const cats = {}; for (const x of money.filter(x => x.dir === 'out')) cats[x.cat] = (cats[x.cat] || 0) + x.amount;
     const top = Object.entries(cats).sort((a, b) => b[1] - a[1])[0];
     const nights = new Set(S.journal.filter(e => inR(e.at.slice(0, 10))).map(e => e.at.slice(0, 10))).size;
@@ -86,7 +86,7 @@ const G = (() => {
     const kcal = d14.map(d => S.food.filter(x => x.at.startsWith(d)).reduce((n, x) => n + (x.kcal || 0), 0));
     const steps = d14.map(d => S.health.find(x => x.id === d)?.steps || 0);
     const months = Array.from({ length: 6 }, (_, i) => L.day(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)).slice(0, 7));
-    const spend = months.map(m => Money.total(S.money.filter(x => x.dir === 'out' && x.at.startsWith(m))));
+    const spend = months.map(m => Money.total(Money.real(S.money.filter(x => x.dir === 'out' && x.at.startsWith(m)))));
     const weeks = Array.from({ length: 8 }, (_, i) => { const mon = add(now, -((now.getDay() + 6) % 7) - 7 * (7 - i)); return [L.day(mon), L.day(add(mon, 6))]; });
     const kinds = t => weeks.map(([a, b]) => S.log.filter(l => l.type === t && l.at.slice(0, 10) >= a && l.at.slice(0, 10) <= b).length);
     const hist = (me?.history || []).slice(-20);

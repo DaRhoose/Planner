@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, screen, powerMonitor, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, screen, powerMonitor, shell, nativeImage, safeStorage } = require('electron');
+const Bank = require('./bank');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const L = require('./logic');
 const makeActions = require('./actions');
@@ -22,7 +23,7 @@ function save() {
   fs.renameSync(file + '.tmp', file);
 }
 const hash = (pin, salt) => crypto.scryptSync(pin, salt, 32).toString('hex');
-const view = () => ({ food: locked ? [] : data.food, meals: locked ? [] : data.meals, exercise: locked ? [] : data.exercise, profile: locked ? [] : data.profile, health: locked ? [] : data.health, money: locked ? [] : data.money, water: locked ? [] : data.water, budgets: locked ? [] : data.budgets, goals: locked ? [] : data.goals, updatePrompt: askToUpdate(), journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: updateReady, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, locked, alarms: locked ? [] : data.alarms, tasks: locked ? [] : data.tasks, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin },
+const view = () => ({ food: locked ? [] : data.food, meals: locked ? [] : data.meals, exercise: locked ? [] : data.exercise, profile: locked ? [] : data.profile, health: locked ? [] : data.health, money: locked ? [] : data.money, water: locked ? [] : data.water, budgets: locked ? [] : data.budgets, goals: locked ? [] : data.goals, updatePrompt: askToUpdate(), bank: locked ? null : bankView(), journal: locked ? [] : data.journal, secret: locked ? null : data.secret, update: updateReady, sync: locked ? null : { email: data.sync?.email, error: syncError, last: syncLast }, locked, alarms: locked ? [] : data.alarms, tasks: locked ? [] : data.tasks, log: locked ? [] : data.log, settings: { ...data.settings, pin: !!data.settings.pin },
   screens: screen.getAllDisplays().map((d, i) => `Screen ${i + 1} (${d.size.width} x ${d.size.height})`) });
 const push = () => win && !win.isDestroyed() && win.webContents.send('state', view());
 function lock() { if (data.settings.pin) { locked = true; push(); } }
@@ -36,6 +37,29 @@ function show(focus) {
   push();
 }
 function hide() { win.hide(); lock(); }
+
+// Bank feed. Tokens are encrypted with Windows' own protection and never leave this computer.
+let bankBusy = false;
+const seal = s => safeStorage.isEncryptionAvailable() ? 'enc:' + safeStorage.encryptString(s).toString('base64') : s;
+const unseal = s => s?.startsWith('enc:') ? safeStorage.decryptString(Buffer.from(s.slice(4), 'base64')) : s;
+const bankKeys = () => ({ app: unseal(data.bank.app), user: unseal(data.bank.user), accounts: data.bank.accounts });
+const bankView = () => data.bank?.app ? { on: true, accounts: data.bank.accounts.map(a => ({ id: a.id, name: a.name, bank: a.bank, on: a.on })), last: data.bank.last || '', error: data.bank.error || '', busy: bankBusy } : null;
+async function bankSync() {
+  if (!data.bank?.app || bankBusy) return;
+  bankBusy = true; push();
+  try {
+    const keys = bankKeys();
+    data.bank.accounts = await Bank.accounts(keys);
+    // First time: the last 90 days. After that, a few days back so late-posting transactions are caught.
+    const from = data.bank.since ? new Date(Date.parse(data.bank.since) - 5 * 864e5) : new Date(Date.now() - 90 * 864e5);
+    const txs = await Bank.transactions(keys, from.toISOString());
+    const n = Bank.importTx(data, txs, data.bank.accounts);
+    data.bank.since = new Date().toISOString(); data.bank.error = '';
+    data.bank.last = `${new Date().toLocaleString('en-NZ', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}${n ? `, ${n} new` : ''}`;
+    save(); if (n) setTimeout(doSync, 500);
+  } catch (e) { data.bank.error = 'Bank feed problem: ' + e.message; save(); }
+  bankBusy = false; push();
+}
 
 async function doSync() {
   if (!data.sync || syncing) return;
@@ -118,6 +142,14 @@ else app.whenReady().then(() => {
     if (locked) return false;
     if (name === 'signIn') return Sync.signIn(arg).then(async x => { data.sync = x; save(); await doSync(); return true; }, e => e.message);
     if (name === 'syncNow') return doSync().then(() => true);
+    if (name === 'bankConnect') {
+      const keys = { app: String(arg.app || '').trim(), user: String(arg.user || '').trim() };
+      if (!keys.app.startsWith('app_token_') || !keys.user.startsWith('user_token_')) return 'Those do not look like Akahu tokens. The App ID token starts with app_token_ and the other with user_token_.';
+      return Bank.accounts(keys).then(async accounts => { data.bank = { app: seal(keys.app), user: seal(keys.user), accounts }; save(); await bankSync(); return true; }, e => 'Akahu said no: ' + e.message);
+    }
+    if (name === 'bankSync') return bankSync().then(() => true);
+    if (name === 'bankAccount') { const a = data.bank?.accounts.find(x => x.id === arg.id); if (a) { a.on = !!arg.on; save(); push(); } return true; }
+    if (name === 'bankDisconnect') { delete data.bank; save(); push(); return true; }
     if (!Object.hasOwn(actions, name)) return false;
     const r = actions[name](arg); L.rollover(data, new Date()); save();
     wasQuiet = L.isQuiet(data, new Date()); push(); setTimeout(doSync, 500); return r !== false;
@@ -131,6 +163,7 @@ else app.whenReady().then(() => {
   win.once('ready-to-show', () => { if (!wasQuiet || !process.argv.includes('--startup')) show(true); tick(); });
   setInterval(tick, 20000);
   doSync(); setInterval(doSync, 30000);
+  setTimeout(bankSync, 20000); setInterval(bankSync, 30 * 60000);
   watchForUpdates();
 });
 app.on('before-quit', () => { quitting = true; });

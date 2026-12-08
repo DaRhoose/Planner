@@ -1,6 +1,8 @@
 // Money tab. A bill is an ordinary task with an amount, so it reminds, snoozes and syncs like everything else.
 const Money = (() => {
-  const OUT = ['Rent', 'Bills', 'Food', 'Takeaway', 'Transport', 'Shopping', 'Fun', 'Health', 'Debt', 'Savings', 'Other'], IN = ['Pay', 'Other'];
+  const OUT = ['Rent', 'Bills', 'Food', 'Takeaway', 'Transport', 'Shopping', 'Fun', 'Health', 'Debt', 'Savings', 'Other', 'Transfer'], IN = ['Pay', 'Other', 'Transfer'];
+  // Moving money between your own accounts is not spending or income.
+  const real = list => list.filter(x => x.cat !== 'Transfer');
   const fmt = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const total = list => Math.round(list.reduce((n, x) => n + x.amount, 0) * 100) / 100;
   const PER_MONTH = { days: 365.25 / 12, weeks: 52 / 12, months: 1, years: 1 / 12 };
@@ -71,7 +73,7 @@ const Money = (() => {
   }
   // This month's numbers, for the dashboard and the home screen.
   function summary(month = L.day(new Date()).slice(0, 7)) {
-    const list = S.money.filter(x => x.at.startsWith(month)), inn = total(list.filter(x => x.dir === 'in')), out = total(list.filter(x => x.dir === 'out'));
+    const list = real(S.money.filter(x => x.at.startsWith(month))), inn = total(list.filter(x => x.dir === 'in')), out = total(list.filter(x => x.dir === 'out'));
     const now = new Date(), end = L.day(new Date(now.getFullYear(), now.getMonth() + 1, 0));
     const paying = S.tasks.filter(t => t.money?.dir === 'out'), toPay = total(due(paying, end));
     const budgets = S.budgets.map(b => ({ name: b.id, limit: b.limit, spent: total(list.filter(x => x.dir === 'out' && x.cat === b.id)) })).sort((a, b) => b.spent / b.limit - a.spent / a.limit);
@@ -82,7 +84,7 @@ const Money = (() => {
   function page(sub, narrow) {
     const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() - back, 1), month = L.day(first).slice(0, 7);
     const list = S.money.filter(x => x.at.startsWith(month)).sort((a, b) => b.at.localeCompare(a.at) || b.mod - a.mod);
-    const out = list.filter(x => x.dir === 'out'), sm = summary(month);
+    const out = real(list.filter(x => x.dir === 'out')), sm = summary(month);
     const bills = S.tasks.filter(t => t.money);
     const byCat = OUT.map(c => [c, total(out.filter(x => x.cat === c))]).filter(c => c[1]).sort((a, b) => b[1] - a[1]);
     const name = first.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
@@ -121,13 +123,13 @@ const Money = (() => {
         ...byCat.map(([c, v]) => el('div', { className: 'meter' }, el('div', { className: 'between' }, el('strong', { textContent: c }), el('span', { className: 'm', textContent: `${fmt(v)} · ${Math.round(v / sm.out * 100)}%` })), bar(v / byCat[0][1], 'var(--a)'))),
         byCat.length ? '' : el('p', { className: 'm', textContent: 'Nothing spent yet.' })),
       entries: el('section', { className: 'card' }, el('h2', { textContent: 'Entries' }),
-        ...list.map(x => line(`${x.dir === 'in' ? '+' : '-'}${fmt(x.amount)} ${x.note || x.cat}`, `${x.cat} · ${nice(x.at)}`, 'm', btn('Edit', () => entry(x)), btn('Remove', () => act('drop', { list: 'money', id: x.id })))),
+        ...list.map(x => line(`${x.dir === 'in' ? '+' : '-'}${fmt(x.amount)} ${x.note || x.cat}`, `${x.cat} · ${nice(x.at)}${x.acct ? ' · ' + x.acct : ''}`, 'm', btn('Edit', () => entry(x)), btn('Remove', () => act('drop', { list: 'money', id: x.id })))),
         list.length ? '' : el('p', { className: 'm', textContent: 'Nothing recorded this month.' }))
     };
     if (!narrow) return [...head, el('div', { className: 'cols' }, C.budgets, C.bills, C.goals, C.where, C.entries)];
     const parts = { Overview: [C.budgets, C.where], Bills: [C.bills], Saving: [C.goals], Entries: [C.entries] };
     return [...head, tabs('Money', Object.keys(parts)), ...parts[sub] || parts.Overview];
   }
-  return { page, due, monthly, fmt, summary, entry, total };
+  return { page, due, monthly, fmt, summary, entry, total, real };
 
 })();
