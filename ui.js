@@ -26,11 +26,13 @@ function urgency(item, fallback, options) {
   level.onchange = sync; sync();
   return { parts: [field('Urgency', level), minsF], value: () => ({ urgency: level.value, everyMins: +mins.value }) };
 }
-function editTask(t) {
+function editTask(t, preset = {}) {
   const now = new Date(); const d = t ? t.due : L.stamp(now);
   const title = el('input', { value: t?.title || '', maxLength: 120 });
   const cat = select(CATS.map(c => [c, c]), t?.cat || 'Life');
-  const unit = select([['once', 'Just once'], ['hours', 'Every X hours'], ['days', 'Every X days'], ['weeks', 'Every X weeks'], ['months', 'Every X months'], ['years', 'Every X years'], ['weekdays', 'On certain weekdays']], t?.unit || 'once');
+  const habit = el('input', { type: 'checkbox', checked: !!(t ? t.habit : preset.habit) }), aim = el('input', { type: 'number', min: 1, max: 7, value: t?.target || '' , placeholder: 'Leave blank to match how often' });
+  const aimF = field('Aim for, days a week', aim);
+  const unit = select([['once', 'Just once'], ['hours', 'Every X hours'], ['days', 'Every X days'], ['weeks', 'Every X weeks'], ['months', 'Every X months'], ['years', 'Every X years'], ['weekdays', 'On certain weekdays']], t?.unit || (preset.habit ? 'days' : 'once'));
   const num = el('input', { type: 'number', min: 1, value: t?.every || 1 });
   const boxes = DAYS.map((n, i) => el('input', { type: 'checkbox', checked: !!t?.weekdays?.includes(i) }));
   const week = el('div', {}, el('label', { textContent: 'Which days' }), ...boxes.map((b, i) => el('label', { className: 'inl' }, b, DAYS[i])));
@@ -38,15 +40,15 @@ function editTask(t) {
   const carry = select([['keep', 'Keep it on my list until I do it'], ['miss', 'Count it as missed and move on']], t && !t.carry ? 'miss' : 'keep');
   const numF = field('X =', num);
   const urg = urgency(t, 'low', ['Low: one buzz each reminder', [5, 10, 15, 30, 45].filter(m => m < S.settings.remindMins)]);
-  const sync = () => { numF.hidden = ['once', 'weekdays'].includes(unit.value); week.hidden = unit.value !== 'weekdays'; };
-  unit.onchange = sync; sync();
-  modal(t ? 'Edit task' : 'Add task', [field('What', title), field('Area', cat), field('How often', unit), numF, week, field('Next due', date), field('Time', time),
-    field("If I don't do it that day", carry), ...urg.parts], 'Save', async () => {
+  const sync = () => { numF.hidden = ['once', 'weekdays'].includes(unit.value); week.hidden = unit.value !== 'weekdays'; aimF.hidden = !habit.checked; };
+  unit.onchange = habit.onchange = sync; sync();
+  modal(t ? (t.habit ? 'Edit habit' : 'Edit task') : preset.habit ? 'New habit' : 'Add task', [field('What', title), field('Area', cat), field('How often', unit), numF, week, field('Next due', date), field('Time', time),
+    field("If I don't do it that day", carry), ...urg.parts, el('p', {}, el('label', { className: 'inl' }, habit, ' This is a habit (shows under Mind, Habits)')), aimF], 'Save', async () => {
     const weekdays = boxes.flatMap((b, i) => b.checked ? [i] : []);
     if (!title.value.trim()) return 'Give it a name.';
     if (!date.value || !time.value) return 'Pick a date and time.';
     if (unit.value === 'weekdays' && !weekdays.length) return 'Pick at least one day.';
-    await act('save', { id: t?.id, title: title.value.trim(), cat: cat.value, unit: unit.value, every: Math.max(1, parseInt(num.value) || 1), weekdays, due: `${date.value}T${time.value}`, carry: carry.value === 'keep', ...urg.value(), snooze: t?.snooze || null, ...(t?.money ? { money: t.money } : {}) });
+    await act('save', { id: t?.id, title: title.value.trim(), cat: cat.value, unit: unit.value, every: Math.max(1, parseInt(num.value) || 1), weekdays, due: `${date.value}T${time.value}`, carry: carry.value === 'keep', ...urg.value(), snooze: t?.snooze || null, ...(t?.money ? { money: t.money } : {}), habit: habit.checked, target: habit.checked && +aim.value ? Math.min(7, +aim.value) : null, paused: !!t?.paused, ...(t?.goal ? { goal: t.goal } : {}) });
   });
 }
 function snoozeTask(t) {
@@ -108,7 +110,7 @@ const ICON2 = {
   Food: 'M4 11h16a8 8 0 0 1-16 0zM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4', Add: 'M12 5v14M5 12h14', Meals: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4',
   Water: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z', Goal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
   Overview: ICONS.Money, Spending: 'M4 7h16M4 12h16M4 17h10', Budgets: 'M4 20V10M10 20V4M16 20v-7M22 20H2', Bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
-  Savings: 'M5 11a7 6 0 0 1 14 0v5H5zM9 16v4M15 16v4M19 10h2', Sleep: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z', SleepLog: 'M3 18h18M5 18v-6h14v6M7 12V9h4v3', Journal: ICONS.Journal, Graphs: ICONS.Graphs, Week: ICONS.Graphs, Month: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', Settings: ICONS.Settings
+  Savings: 'M5 11a7 6 0 0 1 14 0v5H5zM9 16v4M15 16v4M19 10h2', Sleep: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z', SleepLog: 'M3 18h18M5 18v-6h14v6M7 12V9h4v3', Habits: 'M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a6 6 0 0 0-10 3M20 12a8 8 0 0 1-14 5l-2 2v-6h6l-2 2a6 6 0 0 0 10-3', Journal: ICONS.Journal, Graphs: ICONS.Graphs, Week: ICONS.Graphs, Month: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', Settings: ICONS.Settings
 };
 const icon2 = (name, size = 22) => sv('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICON2[name] || ICONS.Today }));
 
@@ -173,8 +175,11 @@ const T = {
   'money.budgets': { title: 'Budgets', icon: 'Budgets', line: () => { const b = Money.summary().budgets[0]; return b ? `${b.name}: ${Money.fmt(b.spent)} of ${Money.fmt(b.limit)}` : 'None set'; }, page: () => Money.page('budgets') },
   'money.bills': { title: 'Bills and pay days', icon: 'Bills', line: () => `${Money.fmt(Money.summary().toPay)} still to pay`, page: () => Money.page('bills') },
   'money.savings': { title: 'Savings goals', icon: 'Savings', line: () => `${S.goals.length} ${S.goals.length === 1 ? 'goal' : 'goals'}`, page: () => Money.page('savings') },
-  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal', 'mind.past'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
+  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal', 'mind.past', 'mind.goals', 'mind.habits'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
   'mind.journal': { title: 'Journal', icon: 'Journal', line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight', page: () => J.page('write') },
+  'mind.goals': { title: 'Goals', icon: 'Goal', line: () => Goals.goalLine(), page: () => Goals.list() },
+  'mind.goal': { title: 'Goal', parent: 'mind.goals', page: () => Goals.detail() },
+  'mind.habits': { title: 'Habits', icon: 'Habits', line: () => Goals.habitLine(), page: () => Goals.habitsPage() },
   'mind.past': { title: 'Past entries', icon: 'History', line: () => `${S.journal.length} entries`, page: () => J.page('past') },
   graphs: { title: 'Graphs', icon: 'Graphs', parent: 'dash', tiles: ['graphs.week', 'graphs.month', 'graphs.charts'] },
   'graphs.week': { title: 'Weekly rap sheet', icon: 'Week', line: () => 'Monday to Sunday', page: () => G.page('week') },
@@ -184,6 +189,7 @@ const T = {
 };
 // Leaves take their parent from the id: 'body.water' sits under 'body.nutrition' when that group lists it.
 for (const [id, n] of Object.entries(T)) for (const c of n.tiles || []) T[c].parent = id;
+T['mind.goal'].parent = 'mind.goals';
 const AREAS = ['life', 'body', 'money', 'mind'];
 const areaOf = id => { for (let x = id; x; x = T[x]?.parent) if (AREAS.includes(x)) return x; return ''; };
 const path = id => { const out = []; for (let x = T[id]?.parent; x && x !== 'areas' && x !== 'dash'; x = T[x].parent) out.unshift(x); return out; };
@@ -226,8 +232,16 @@ function todayList(x, limit) {
   return list;
 }
 function weekCard(x) {
-  const soon = L.upcoming(S, new Date(), 7).slice(0, 8);
-  return card('Coming up this week', soon.map(u => el('div', { className: 'soon' }, el('span', { className: 'm', textContent: nice(u.date).replace(/ \w+$/, '') }), el('span', { textContent: u.title }), el('i', { style: `background:${CAT[u.cat] || 'var(--m)'}` }))), 'Nothing in the next week.');
+  const end = L.day(new Date(Date.now() + 7 * 864e5)), today = L.day(new Date());
+  const miles = S.projects.filter(p => p.status === 'active').flatMap(p => p.milestones.filter(m => !m.done && m.date && m.date >= today && m.date <= end).map(m => ({ date: m.date, title: `${p.name}: ${m.text}`, cat: 'Goal' })));
+  const soon = [...L.upcoming(S, new Date(), 7), ...miles].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
+  return card('Coming up this week', soon.map(u => el('div', { className: 'soon' }, el('span', { className: 'm', textContent: nice(u.date).replace(/ \w+$/, '') }), el('span', { textContent: u.title }), el('i', { style: `background:${u.cat === 'Goal' ? 'var(--goals)' : CAT[u.cat] || 'var(--m)'}` }))), 'Nothing in the next week.');
+}
+function goalsCard() {
+  const hs = Goals.habits().filter(t => !t.paused), act2 = S.projects.filter(p => p.status === 'active');
+  return card('Habits and goals', [...hs.map(t => { const w = Goals.week(t); return el('button', { type: 'button', className: 'prog c-mind', onclick: () => go('mind.habits') }, el('i'), el('b', { textContent: t.title }), el('span', { className: 'm', textContent: `${w.done} of ${w.target} this week` })); }),
+    ...act2.map(p => { const o = p.objectives.find(o => !o.done); return el('button', { type: 'button', className: 'prog', style: '--c:var(--goals)', onclick: () => Goals.open(p.id) }, el('i'), el('b', { textContent: p.name }), el('span', { className: 'm', textContent: o ? `Now: ${o.text}` : 'No open objective' })); })],
+    'No habits or active goals yet.');
 }
 function progressCard(x) {
   const me = S.profile[0], g = me && Body.goals(me), food = S.food.filter(f => f.at.slice(0, 10) >= x.wk), days = new Set(food.map(f => f.at.slice(0, 10))).size;
@@ -256,10 +270,10 @@ function dash() {
   const head = el('div', { className: 'between top' }, el('div', {}, el('div', { className: 'm', textContent: new Date().toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long' }) }),
     el('h1', { textContent: x.left.length ? `${x.left.length} ${x.left.length === 1 ? 'thing' : 'things'} left today` : 'All done today' })),
     n ? el('button', { className: 'icon', type: 'button', 'aria-label': 'Shortcuts', onclick: () => { drawerOpen = true; draw(); } }, sv('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'aria-hidden': 'true' }, sv('path', { d: 'M4 6h16M4 12h16M4 18h16' }))) : quick());
-  if (!n) return [head, el('div', { className: 'grid3' }, el('div', { className: 'stack' }, rings, todayList(x, 12)), el('div', { className: 'stack' }, money, weekCard(x), progressCard(x))), openBtn(), graphsBtn()];
+  if (!n) return [head, el('div', { className: 'grid3' }, el('div', { className: 'stack' }, rings, todayList(x, 12)), el('div', { className: 'stack' }, money, weekCard(x), goalsCard(), progressCard(x))), openBtn(), graphsBtn()];
   const names = ['Today', 'This week', 'Progress'];
   const dots = el('div', { className: 'dotnav' }, ...names.map((nm, i) => el('button', { type: 'button', 'aria-label': nm, className: i === dashPage ? 'on' : '', onclick: () => { dashPage = i; draw(); } })), el('span', { className: 'm small', textContent: names[dashPage] }));
-  const pages = [() => [rings, todayList(x, 5), quick()], () => [money, weekCard(x)], () => [progressCard(x), graphsBtn()]];
+  const pages = [() => [rings, todayList(x, 5), quick()], () => [money, weekCard(x), goalsCard()], () => [progressCard(x), graphsBtn()]];
   return [head, dots, ...pages[dashPage](), openBtn()];
 }
 
@@ -366,7 +380,7 @@ function draw() {
   }
   if (!T[at]) at = 'dash';
   const n = narrow(), node = T[at];
-  document.body.dataset.area = areaOf(at);
+  document.body.dataset.area = areaOf(at); document.body.dataset.sub = at.startsWith('mind.goal') ? 'goals' : '';
   nav.hidden = n;
   if (!n) nav.replaceChildren(...sidebar());
   const content = at === 'dash' ? dash() : [header(), ...(node.tiles ? tileView(at) : node.page())];

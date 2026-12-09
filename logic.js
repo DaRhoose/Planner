@@ -30,7 +30,7 @@
     const today = day(now); let changed = false;
     data.tasks = data.tasks.filter(t => {
       if (t.snooze && t.snooze.until <= today) { t.snooze = null; changed = true; }
-      if (t.snooze || day(new Date(t.due)) >= today) return true;
+      if (t.paused || t.snooze || day(new Date(t.due)) >= today) return true;
       if (t.unit === 'hours') { const d = new Date(now); const o = new Date(t.due); d.setHours(o.getHours(), o.getMinutes()); t.due = stamp(d); changed = true; return true; }
       if (t.carry) return true;
       changed = true;
@@ -61,11 +61,12 @@
     if (!t.carry && t.unit !== 'once') t.due = stamp(advance(t, x => x >= until));
     return true;
   }
-  const today = (data, now) => data.tasks.filter(t => !t.snooze && day(new Date(t.due)) <= day(now)).sort((a, b) => a.due.localeCompare(b.due));
+  const today = (data, now) => data.tasks.filter(t => !t.snooze && !t.paused && day(new Date(t.due)) <= day(now)).sort((a, b) => a.due.localeCompare(b.due));
   const waiting = (data, now) => today(data, now).filter(t => new Date(t.due) <= now);
   function upcoming(data, now, days) {
     const start = day(now), e = new Date(now); e.setDate(e.getDate() + days); const end = day(e), out = [];
     for (const t of data.tasks) {
+      if (t.paused) continue;
       let d = new Date(t.due), i = 0;
       while (d && day(d) <= end && i++ < 5000) {
         const k = day(d);
@@ -82,7 +83,7 @@
     const m = now.getHours() * 60 + now.getMinutes(), mins = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
     return m >= mins(s.quietStart) && m < mins(s.quietEnd);
   }
-  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], health: [], money: [], water: [], budgets: [], goals: [], sleep: [], checkin: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true, theme: 'dark', shortcuts: [] } });
+  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], health: [], money: [], water: [], budgets: [], goals: [], sleep: [], checkin: [], projects: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true, theme: 'dark', shortcuts: [] } });
   // Everything the phone needs to ring or buzz for in the next week.
   function schedule(data, now) {
     const out = [], end = now.getTime() + 7 * 86400000, gap = data.settings.remindMins * 60000;
@@ -100,6 +101,7 @@
     }
     const nags = [];
     for (const t of data.tasks) {
+      if (t.paused) continue;
       let d = new Date(t.due);
       if (t.snooze) d = advance(t, k => k >= t.snooze.until) || new Date(t.snooze.until + 'T' + t.due.slice(11));
       if (!d) continue;
