@@ -211,7 +211,8 @@ const Body = (() => {
       add: el('section', { className: 'card' }, el('h2', { textContent: 'Add food' }), box,
         chips.length && !q ? el('div', { className: 'chips' }, ...chips.map(x => btn(`${x.name} (${x.qty})`, () => again(x), 'chip'))) : '',
         el('p', {}, btn('Search packaged food online', searchOnline), ' ', btn('Add my own item', ownItem)), amountPanel(), recipeCard(), el('p', { className: 'm', textContent: note }), results),
-      eaten: el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: 'Eaten today' }), btn('+ Add food', () => go('body.add'), 'pri')), ...today.map(x => info(`${x.name} (${x.qty})`, line(x) + (x.src ? ` · ${x.src}` : ''), del('food', x.id))),
+      eaten: el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: 'Eaten today' }), btn('+ Add food', () => go('body.add'), 'pri')),
+        el('p', { className: 'm small', textContent: `Food ${Math.round(today.filter(x => !x.std).reduce((n, x) => n + (x.kcal || 0), 0))} kcal · Drinks ${Math.round(today.filter(x => x.std).reduce((n, x) => n + (x.kcal || 0), 0))} kcal` }), ...today.map(x => info(`${x.name} (${x.qty})`, line(x) + (x.src ? ` · ${x.src}` : ''), del('food', x.id))),
         today.length ? el('p', {}, btn('Save some of these as a meal', () => makeMeal(today))) : el('p', { className: 'm', textContent: 'Nothing yet.' })),
       meals: el('section', { className: 'card' }, el('h2', { textContent: 'My meals and items' }), ...S.meals.map(m => {
         const times = num(1); times.style.width = '70px';

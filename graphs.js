@@ -71,7 +71,7 @@ const G = (() => {
       el('div', { className: 'month' }, btn('Earlier', () => { back++; draw(); }), el('strong', { textContent: label }), back ? btn('Later', () => { back--; draw(); }) : ''),
       el('div', { className: 'stats rap' },
         tile('c-life', 'Tasks done', count('done'), `${count('missed')} missed, ${count('snoozed')} snoozed`),
-        tile('c-body', 'Average eaten', logged ? `${kcalAvg.toLocaleString('en-NZ')} kcal` : 'Not logged', logged ? `${g ? `target ${g.kcal}, ` : ''}protein ${pAvg} g, ${logged} days logged` : ''),
+        tile('c-body', 'Average eaten', logged ? `${kcalAvg.toLocaleString('en-NZ')} kcal` : 'Not logged', logged ? `${g ? `target ${g.kcal}, ` : ''}${Math.round(food.filter(x => x.std).reduce((n, x) => n + (x.kcal || 0), 0) / logged)} of it from drinks, protein ${pAvg} g` : ''),
         tile('c-body', 'Steps', steps.toLocaleString('en-NZ'), `${Math.round(steps / seen).toLocaleString('en-NZ')} a day, ${walkMins} minutes walking`),
         tile('c-body', 'Water a day', `${round1(water / seen)} glasses`, `${std} standard drinks in total`),
         tile('c-money', 'Spent', Money.fmt(spent), `${top ? `most on ${top[0]} (${Money.fmt(top[1])}), ` : ''}${Money.fmt(got)} in`),
@@ -83,7 +83,8 @@ const G = (() => {
   function trends() {
     const now = new Date(), last = n => Array.from({ length: n }, (_, i) => L.day(add(now, i - n + 1)));
     const d14 = last(14), me = S.profile[0], g = me && Body.goals(me);
-    const kcal = d14.map(d => S.food.filter(x => x.at.startsWith(d)).reduce((n, x) => n + (x.kcal || 0), 0));
+    const kcalOf = (d, drink) => Math.round(S.food.filter(x => x.at.startsWith(d) && !!x.std === drink).reduce((n, x) => n + (x.kcal || 0), 0));
+    const kcal = d14.map(d => kcalOf(d, false)), dkcal = d14.map(d => kcalOf(d, true));
     const steps = d14.map(d => S.health.find(x => x.id === d)?.steps || 0);
     const months = Array.from({ length: 6 }, (_, i) => L.day(new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)).slice(0, 7));
     const spend = months.map(m => Money.total(Money.real(S.money.filter(x => x.dir === 'out' && x.at.startsWith(m)))));
@@ -93,7 +94,7 @@ const G = (() => {
     const dl = d => String(+d.slice(8));
     return [
       chartCard('Weight', me ? `Goal ${me.goal} kg. Update it under Body, Goal.` : '', hist.length ? lineChart(hist, 'var(--body)', { target: me.goal, label: 'Weight over time' }) : el('p', { className: 'm', textContent: 'Weigh in a few times under Body, Goal to see your trend.' })),
-      chartCard('Calories, last 14 days', g ? `Line is your target of ${g.kcal} kcal.` : '', bars(d14.map(dl), [{ values: kcal, color: 'var(--body)', name: 'kcal' }], { target: g?.kcal, label: 'Calories per day' })),
+      chartCard('Calories, last 14 days', g ? `Line is your target of ${g.kcal} kcal.` : '', bars(d14.map(dl), [{ values: kcal, color: 'var(--body)', name: 'kcal from food' }, { values: dkcal, color: 'var(--goals)', name: 'kcal from drinks' }], { target: g?.kcal, label: 'Calories per day, food and drinks' }), [['Food', 'var(--body)'], ['Drinks', 'var(--goals)']]),
       chartCard('Steps, last 14 days', '', bars(d14.map(dl), [{ values: steps, color: 'var(--body)', name: 'steps' }], { fmt: v => v.toLocaleString('en-NZ'), label: 'Steps per day' })),
       chartCard('Spending, last 6 months', '', bars(months.map(m => new Date(m + '-15').toLocaleDateString('en-NZ', { month: 'short' })), [{ values: spend, color: 'var(--money)' }], { fmt: Money.fmt, label: 'Spending per month' })),
       chartCard('Tasks, last 8 weeks', '', bars(weeks.map(w => nice(w[0]).replace(/^\w+ /, '')), [{ values: kinds('done'), color: 'var(--life)', name: 'done' }, { values: kinds('snoozed'), color: 'var(--m)', name: 'snoozed' }, { values: kinds('missed'), color: 'var(--warn)', name: 'missed' }], { label: 'Tasks per week' }),

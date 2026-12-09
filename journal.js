@@ -21,7 +21,32 @@ const J = (() => {
     if (!cache.has(tag)) cache.set(tag, await unseal(e.box).catch(() => null));
     return cache.get(tag);
   }
-  function lock() { pass = null; open = null; draft = ''; note = ''; keys.clear(); cache = new Map(); }
+  function lock() { pass = null; open = null; draft = ''; note = ''; keys.clear(); cache = new Map(); plainCache.clear(); }
+  // Everything in Mind (check-ins, goals) is stored sealed as { id, box }, so it syncs encrypted and reads only while unlocked.
+  const plainCache = new Map(); let decrypting = false;
+  const tagOf = (list, x) => `${list}:${x.id}:${x.box ? x.box.iv : 'plain'}`;
+  async function decryptAll() {
+    if (decrypting || !pass) return; decrypting = true; let fresh = false;
+    for (const list of ['checkin', 'projects']) for (const x of S[list]) {
+      if (!x.box) { await putSealed(list, x); fresh = true; continue; } // older plain record: seal it now
+      const tag = tagOf(list, x); if (plainCache.has(tag)) continue;
+      plainCache.set(tag, await unseal(x.box).catch(() => null)); fresh = true;
+    }
+    decrypting = false; if (fresh && pass) draw();
+  }
+  function plain(list) {
+    if (!pass) return [];
+    const out = []; let missing = false;
+    for (const x of S[list]) { const tag = tagOf(list, x); if (x.box && plainCache.has(tag)) { const v = plainCache.get(tag); if (v) out.push({ ...v, id: x.id }); } else missing = true; }
+    if (missing) setTimeout(decryptAll, 0);
+    return out;
+  }
+  async function putSealed(list, item) {
+    const { id, mod, box: _b, ...rest } = item, rid = id || 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), box = await seal(rest);
+    plainCache.set(tagOf(list, { id: rid, box }), rest);
+    await act('put', { list, item: { id: rid, box } });
+    return rid;
+  }
 
   async function ask(system, messages, max) {
     if (!S.secret) throw new Error('Add your API key below first.');
@@ -78,14 +103,14 @@ If they keep circling the same worry for reassurance, gently say so instead of r
     box.value = out.join('\n\n'); box.hidden = false; box.select();
   }
 
-  // Daily check-in: mood triangle and two anxiety sliders. Kept outside the locked journal so it works without the passphrase.
+  // Daily check-in: mood triangle and two anxiety sliders, sealed like the journal.
   const PROMPTS = ['Something good today', 'A small win', "I'm grateful for", 'Fact or assumption?', 'On repeat in my head'];
   const CORNERS = { happy: [120, 14], sad: [14, 196], angry: [226, 196] }, MID = [120, 135];
   const inside = (x, y) => { const [a, b, c] = Object.values(CORNERS), d = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]);
     const d1 = d([x, y], a, b), d2 = d([x, y], b, c), d3 = d([x, y], c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
   function checkin() {
-    const day = L.day(new Date()), had = S.checkin.find(x => x.id === day), item = { id: day, mood: MID, anx: 3, peak: 3, ...had };
-    const save = () => act('put', { list: 'checkin', item });
+    const day = L.day(new Date()), had = plain('checkin').find(x => x.id === day), item = { id: day, mood: MID, anx: 3, peak: 3, ...had };
+    const save = () => putSealed('checkin', item);
     const dot = sv('circle', { cx: item.mood[0], cy: item.mood[1], r: 11, fill: 'var(--mind)', stroke: 'var(--t)', 'stroke-width': 2.5 });
     const svg = sv('svg', { viewBox: '0 0 240 210', class: 'tri', role: 'img', 'aria-label': 'Mood triangle: happy at the top, sad bottom left, angry bottom right, neutral in the middle' },
       sv('polygon', { points: Object.values(CORNERS).map(p => p.join(',')).join(' '), fill: 'color-mix(in srgb, var(--mind) 10%, transparent)', stroke: 'var(--mind)', 'stroke-width': 2 }),
@@ -106,18 +131,18 @@ If they keep circling the same worry for reassurance, gently say so instead of r
       slide('Anxiety today, overall', 'anx'), slide('Anxiety at its peak', 'peak'));
   }
   function gate() {
-    const first = !S.journal.length && !S.secret;
+    const sealed = [...S.projects, ...S.checkin].find(x => x.box)?.box, first = !S.journal.length && !S.secret && !sealed;
     const a = el('input', { type: 'password', placeholder: 'Journal passphrase' }), b = el('input', { type: 'password', placeholder: 'Type it again' }), msg = el('p', { className: 'w' });
     const go2 = async () => {
       if (a.value.length < 8) { msg.textContent = 'At least 8 characters.'; return; }
       if (first && a.value !== b.value) { msg.textContent = 'Those do not match.'; return; }
       pass = a.value; keys.clear(); cache = new Map();
-      const test = S.secret || S.journal[0]?.box;
+      const test = S.secret || S.journal[0]?.box || sealed;
       if (test && !(await unseal(test).then(() => true, () => false))) { pass = null; keys.clear(); msg.textContent = 'Wrong passphrase.'; return; }
       draw();
     };
     a.onkeydown = b.onkeydown = e => { if (e.key === 'Enter') go2(); };
-    return el('section', { className: 'card' }, el('h2', { textContent: 'Journal is locked' }),
+    return el('section', { className: 'card' }, el('h2', { textContent: 'Mind is locked' }),
       el('p', { className: 'm', textContent: first ? 'Pick a passphrase and use the same one on both devices. If you forget it, the journal cannot be recovered.' : 'Enter your journal passphrase.' }),
       el('div', { className: 'actions' }, a, first ? b : '', btn('Open', go2, 'pri')), msg);
   }
@@ -169,7 +194,7 @@ If they keep circling the same worry for reassurance, gently say so instead of r
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - lbBack);
     const month = L.day(d).slice(0, 7), label = d.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
     const entries = S.journal.filter(e => e.at.startsWith(month)), box = el('div');
-    const ratings = S.checkin.filter(c => c.id.startsWith(month)).sort((a, b) => a.id.localeCompare(b.id)).map(c => `${c.id}: ${c.anx}/${c.peak}`);
+    const ratings = plain('checkin').filter(c => c.id.startsWith(month)).sort((a, b) => a.id.localeCompare(b.id)).map(c => `${c.id}: ${c.anx}/${c.peak}`);
     const out = el('section', { className: 'card' }, el('div', { className: 'month' }, btn('Earlier', () => { lbBack++; draw(); }), el('strong', { textContent: label }), lbBack ? btn('Later', () => { lbBack--; draw(); }) : ''), box);
     Promise.all(entries.map(read)).then(bodies => {
       const sums = bodies.map((b, i) => b?.summary ? `${entries[i].at.slice(0, 10)}: good: ${b.summary.positive.join('; ')} | hard: ${b.summary.negative.join('; ')} | themes: ${b.summary.themes.join('; ')}` : null).filter(Boolean);
@@ -183,11 +208,12 @@ If they keep circling the same worry for reassurance, gently say so instead of r
   }
   function page(sub) {
     used = Date.now();
-    if (sub === 'lookback') return [pass ? lookBack() : gate()];
-    if (sub === 'past') return [pass ? past() : gate()];
-    return [checkin(), pass ? write() : gate()];
+    if (sub === 'lookback') return pass ? [lookBack()] : [gate()];
+    if (!pass) return [gate()];
+    if (sub === 'past') return [past()];
+    return [checkin(), write()];
   }
   // Closes itself after 10 minutes without use.
   setInterval(() => { if (pass && !busy && Date.now() - used > 600000) { lock(); if (typeof at === 'string' && at.startsWith('mind')) draw(); } }, 30000);
-  return { page, lock, seal, unseal, keyCard, setPass: p => { pass = p; keys.clear(); } };
+  return { page, lock, seal, unseal, keyCard, plain, putSealed, gate, isOpen: () => !!pass, setPass: p => { pass = p; keys.clear(); } };
 })();

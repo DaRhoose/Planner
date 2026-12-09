@@ -28,5 +28,11 @@ public class MainActivity extends Activity {
     NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
     for (StatusBarNotification n : nm.getActiveNotifications()) if (n.getId() == 1) nm.cancel(n.getTag(), 1);
     web.evaluateJavascript("window.appResumed && appResumed()", null); }
+  // Back steps through the app's screens; at the dashboard it sends the app to the background.
+  @Override public void onBackPressed() {
+    web.evaluateJavascript("window.planBack ? String(planBack()) : 'false'", new android.webkit.ValueCallback<String>() {
+      @Override public void onReceiveValue(String r) { if (!"\"true\"".equals(r)) moveTaskToBack(true); }
+    });
+  }
   @Override protected void onStop() { super.onStop(); web.evaluateJavascript("window.appPaused && appPaused()", null); }
 }

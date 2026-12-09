@@ -8,19 +8,19 @@ const Goals = (() => {
     modal('Add several goals', [el('p', { className: 'm', textContent: 'One goal per line: Name | Purpose | Long-term outcome. They arrive paused.' }), box], 'Add them', async () => {
       const rows = box.value.split('\n').map(l => l.split('|').map(x => x.trim())).filter(r => r[0]);
       if (!rows.length) return 'Paste at least one line.';
-      for (const [name, purpose = '', outcome = ''] of rows) await act('put', { list: 'projects', item: { id: newId(), name, purpose, outcome, status: 'paused', start: '', target: '', objectives: [], milestones: [], notes: [] } });
+      for (const [name, purpose = '', outcome = ''] of rows) await J.putSealed('projects', { id: newId(), name, purpose, outcome, status: 'paused', start: '', target: '', objectives: [], milestones: [], notes: [] });
     });
   }
-  const save = p => act('put', { list: 'projects', item: p });
+  const save = p => J.putSealed('projects', p);
   const progress = p => { const all = p.objectives.length, done = p.objectives.filter(o => o.done).length; return { all, done }; };
   const STATUS = { active: 'Active', paused: 'Paused', done: 'Done' };
   let current = null;
-  const project = () => S.projects.find(p => p.id === current);
+  const project = () => J.plain('projects').find(p => p.id === current);
 
   function list() {
-    const groups = ['active', 'paused', 'done'].map(st => [st, S.projects.filter(p => (p.status || 'paused') === st)]);
+    const groups = ['active', 'paused', 'done'].map(st => [st, J.plain('projects').filter(p => (p.status || 'paused') === st)]);
     return [el('div', { className: 'actions' }, btn('+ New goal', () => edit(), 'pri'), btn('Paste a list', importList)),
-      S.projects.length ? '' : el('p', { className: 'm', textContent: 'No goals yet. Add one, or paste several at once.' }),
+      J.plain('projects').length ? '' : el('p', { className: 'm', textContent: 'No goals yet. Add one, or paste several at once.' }),
       ...groups.filter(([, l]) => l.length).map(([st, l]) => el('section', { className: 'card' }, el('h2', { textContent: `${STATUS[st]} (${l.length})` }),
         ...l.map(p => { const pr = progress(p), next = p.milestones.filter(m => !m.done).sort((a, b) => (a.date || '9').localeCompare(b.date || '9'))[0];
           return el('button', { type: 'button', className: 'goalrow', onclick: () => open(p.id) }, el('span', { className: 'sw', style: 'background:var(--goals)' }),
@@ -92,5 +92,5 @@ const Goals = (() => {
       paused.length ? card('Paused', paused.map(t => el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: t.title }), el('span', { className: 'm', textContent: 'Paused. History kept.' })), btn('Resume', () => act('pause', { id: t.id, on: false })))), '') : ''];
   }
   const habitLine = () => { const live = habits().filter(t => !t.paused); if (!live.length) return 'None yet'; const w = live.map(t => week(t)); return `${w.reduce((n, x) => n + Math.min(x.done, x.target), 0)} of ${w.reduce((n, x) => n + x.target, 0)} this week`; };
-  return { list, detail, open, habitsPage, habitLine, week, habits, goalLine: () => { const a = S.projects.filter(p => p.status === 'active').length; return S.projects.length ? `${a} active of ${S.projects.length}` : 'None yet'; } };
+  return { list, detail, open, habitsPage, habitLine, week, habits, goalLine: () => { const a = J.plain('projects').filter(p => p.status === 'active').length; return J.plain('projects').length ? `${a} active of ${J.plain('projects').length}` : 'None yet'; } };
 })();

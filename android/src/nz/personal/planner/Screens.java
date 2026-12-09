@@ -18,7 +18,7 @@ import org.json.JSONObject;
 
 /** Screen files that update without reinstalling. Only bundles signed with the app's own key are accepted. */
 class Screens {
-  static final int SHELL = 2; // raise when the Java side gains something worth reinstalling for
+  static final int SHELL = 3; // raise when the Java side gains something worth reinstalling for
   private static final String BASE = "https://github.com/DaRhoose/Planner/releases/latest/download/";
 
   private static int appVersion(Context c) {

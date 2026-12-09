@@ -171,7 +171,10 @@ const T = {
   'body.meals': { title: 'Meals and recipes', icon: 'Meals', line: () => `${S.meals.length} saved`, page: () => Body.page('meals') },
   'body.water': { title: 'Water', icon: 'Water', line: () => `${Body.summary().water} of 8 glasses`, page: () => Body.page('water') },
   'body.goal': { title: 'Goal and weight', icon: 'Goal', line: () => { const me = S.profile[0]; return me ? `${me.weight} kg, goal ${me.goal} kg` : 'Set your goal'; }, page: () => Body.page('goal') },
-  'body.booze': { title: 'Booze', icon: 'Booze', line: () => `${Body.dry(7).filter(x => x.dry).length} of 7 days alcohol-free`, page: () => Body.page('booze') },
+  'body.booze': { title: 'Booze', icon: 'Booze', tiles: ['booze.log', 'booze.mine', 'booze.history'], line: () => `${Body.dry(7).filter(x => x.dry).length} of 7 days alcohol-free` },
+  'booze.log': { title: 'Log a drink', icon: 'Add', line: () => { const t = Drinks.totals(Drinks.drinksOn(L.day(new Date()))); return `${t.std} standard drinks today`; }, page: () => Drinks.page('log') },
+  'booze.mine': { title: 'My drinks', icon: 'Booze', line: () => `${S.mydrinks.length} saved`, page: () => Drinks.page('mine') },
+  'booze.history': { title: 'Booze history', icon: 'Graphs', line: () => { const t = Drinks.totals(Drinks.inLast(7)); return `${t.std} std, ${t.kcal} kcal this week`; }, page: () => Drinks.page('history') },
   'body.sleep': { title: 'Sleep', icon: 'Sleep', tiles: ['body.sleeplog', 'body.sleeptrends'], line: () => Sleep.line() },
   'body.sleeplog': { title: 'Log sleep', icon: 'SleepLog', line: () => Sleep.loggedToday() ? 'Last night saved' : 'Log last night', page: () => Sleep.page('log') },
   'body.sleeptrends': { title: 'Sleep trends', icon: 'Graphs', line: () => { const s = Sleep.stats(7); return s ? `${Sleep.hm(s.mins)} average this week` : 'Nothing yet'; }, page: () => Sleep.page('trends') },
@@ -183,7 +186,7 @@ const T = {
   'money.budgets': { title: 'Budgets', icon: 'Budgets', line: () => { const b = Money.summary().budgets[0]; return b ? `${b.name}: ${Money.fmt(b.spent)} of ${Money.fmt(b.limit)}` : 'None set'; }, page: () => Money.page('budgets') },
   'money.bills': { title: 'Bills and pay days', icon: 'Bills', line: () => `${Money.fmt(Money.summary().toPay)} still to pay`, page: () => Money.page('bills') },
   'money.savings': { title: 'Savings goals', icon: 'Savings', line: () => `${S.goals.length} ${S.goals.length === 1 ? 'goal' : 'goals'}`, page: () => Money.page('savings') },
-  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal', 'mind.past', 'mind.lookback', 'mind.goals', 'mind.habits'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
+  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal', 'mind.past', 'mind.lookback', 'mind.goals', 'mind.habits'], line: () => !J.isOpen() ? 'Locked' : S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
   'mind.journal': { title: 'Journal', icon: 'Journal', line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight', page: () => J.page('write') },
   'mind.lookback': { title: 'Look back', icon: 'Month', line: () => 'This month, on request', page: () => J.page('lookback') },
   'mind.goals': { title: 'Goals', icon: 'Goal', line: () => Goals.goalLine(), page: () => Goals.list() },
@@ -242,12 +245,13 @@ function todayList(x, limit) {
 }
 function weekCard(x) {
   const end = L.day(new Date(Date.now() + 7 * 864e5)), today = L.day(new Date());
-  const miles = S.projects.filter(p => p.status === 'active').flatMap(p => p.milestones.filter(m => !m.done && m.date && m.date >= today && m.date <= end).map(m => ({ date: m.date, title: `${p.name}: ${m.text}`, cat: 'Goal' })));
+  const miles = J.plain('projects').filter(p => p.status === 'active').flatMap(p => p.milestones.filter(m => !m.done && m.date && m.date >= today && m.date <= end).map(m => ({ date: m.date, title: `${p.name}: ${m.text}`, cat: 'Goal' })));
   const soon = [...L.upcoming(S, new Date(), 7), ...miles].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
   return card('Coming up this week', soon.map(u => el('div', { className: 'soon' }, el('span', { className: 'm', textContent: nice(u.date).replace(/ \w+$/, '') }), el('span', { textContent: u.title }), el('i', { style: `background:${u.cat === 'Goal' ? 'var(--goals)' : CAT[u.cat] || 'var(--m)'}` }))), 'Nothing in the next week.');
 }
 function goalsCard() {
-  const hs = Goals.habits().filter(t => !t.paused), act2 = S.projects.filter(p => p.status === 'active');
+  if (!J.isOpen()) return card('Habits and goals', [el('p', { className: 'm', textContent: 'Mind is locked.' }), btn('Unlock Mind', () => go('mind'))], '');
+  const hs = Goals.habits().filter(t => !t.paused), act2 = J.plain('projects').filter(p => p.status === 'active');
   return card('Habits and goals', [...hs.map(t => { const w = Goals.week(t); return el('button', { type: 'button', className: 'prog c-mind', onclick: () => go('mind.habits') }, el('i'), el('b', { textContent: t.title }), el('span', { className: 'm', textContent: `${w.done} of ${w.target} this week` })); }),
     ...act2.map(p => { const o = p.objectives.find(o => !o.done); return el('button', { type: 'button', className: 'prog', style: '--c:var(--goals)', onclick: () => Goals.open(p.id) }, el('i'), el('b', { textContent: p.name }), el('span', { className: 'm', textContent: o ? `Now: ${o.text}` : 'No open objective' })); })],
     'No habits or active goals yet.');
@@ -392,7 +396,9 @@ function draw() {
   document.body.dataset.area = areaOf(at); document.body.dataset.sub = at.startsWith('mind.goal') ? 'goals' : '';
   nav.hidden = n;
   if (!n) nav.replaceChildren(...sidebar());
-  const content = at === 'dash' ? dash() : [header(), ...(node.tiles ? tileView(at) : node.page())];
+  // All of Mind sits behind the journal passphrase.
+  const locked = areaOf(at) === 'mind' && !J.isOpen();
+  const content = at === 'dash' ? dash() : [header(), ...(locked ? [J.gate()] : node.tiles ? tileView(at) : node.page())];
   const y = main.scrollTop; main.replaceChildren(...content); main.scrollTop = y;
   drawDrawer();
 }
@@ -412,6 +418,13 @@ document.addEventListener('keydown', e => {
   if (id) go(id); else if (e.key === 'n') editTask(); else if (e.key === 'f') Body.focusSearch(); else if (e.key === 's') Money.entry(null, 'out'); else if (e.key === 'Escape' && at !== 'dash') go(T[at].parent || 'dash'); else return;
   e.preventDefault();
 });
+window.planBack = () => {
+  if (dlg.open) { dlg.close(); return true; }
+  if (drawerOpen) { drawerOpen = false; draw(); return true; }
+  if (at !== 'dash') { go(T[at].parent || 'dash'); return true; }
+  if (dashPage) { dashPage = 0; draw(); return true; }
+  return false;
+};
 let wasNarrow = narrow();
 addEventListener('resize', () => { if (S && narrow() !== wasNarrow) { wasNarrow = narrow(); draw(); } });
 // Do not redraw under the user's hands (open dialog, or typing in settings).
@@ -430,8 +443,8 @@ const receive = s => {
   const key = JSON.stringify([s.locked, s.sync, s.settings, s.bank]), same = key === seen; seen = key;
   if (at === 'settings' && same) return;
   const entries = s.journal.map(e => e.id + e.mod).join() + !!s.secret + s.locked, unchanged = entries === journalSeen; journalSeen = entries;
-  if (at === 'mind.journal' && unchanged) return;
-  const eaten = JSON.stringify([s.food, s.meals, s.exercise, s.profile, s.health, s.watch, s.water, s.sleep, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
+  if (at === 'mind.journal' && unchanged && J.isOpen()) return;
+  const eaten = JSON.stringify([s.mydrinks, s.food, s.meals, s.exercise, s.profile, s.health, s.watch, s.water, s.sleep, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
   if (areaOf(at) === 'body' && at !== 'body' && still) return;
   if (!was && !s.locked && (dlg.open || (at === 'settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
 api.onState(receive); api.state().then(receive);
