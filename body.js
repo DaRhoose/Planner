@@ -54,6 +54,18 @@ const Body = (() => {
     logFood(name, serve.replace(/ \(.*/, ''), scale(per100(f), g / 100), { src: 'NZ tables', std: stdOf(serve) });
   }
   const WATER = 8;
+  // A day with no drinks logged counts as alcohol-free.
+  function dry(n) {
+    const days = Array.from({ length: n }, (_, i) => L.day(new Date(Date.now() - (n - 1 - i) * 864e5)));
+    const wet = new Set(S.food.filter(x => x.std).map(x => x.at.slice(0, 10)));
+    return days.map(d => ({ d, dry: !wet.has(d), std: Math.round(S.food.filter(x => x.std && x.at.startsWith(d)).reduce((a, x) => a + x.std, 0) * 10) / 10 }));
+  }
+  function dryStrip() {
+    const w = dry(7), m = dry(30);
+    return el('div', {}, el('p', { className: 'big2', textContent: `${w.filter(x => x.dry).length} of 7 days alcohol-free` }),
+      el('p', { className: 'm small', textContent: `${m.filter(x => x.dry).length} of the last 30 days. Days with nothing logged count as alcohol-free.` }),
+      el('div', { className: 'drydots' }, ...m.map(x => el('span', { className: x.dry ? 'on' : '', title: `${nice(x.d)}: ${x.dry ? 'alcohol-free' : x.std + ' standard drinks'}` }))));
+  }
   function summary(key = L.day(new Date())) {
     const me = S.profile[0], eaten = S.food.filter(x => x.at.startsWith(key));
     return { eaten: sum(eaten), g: me && goals(me), steps: S.health.find(x => x.id === key)?.steps || 0,
@@ -218,6 +230,7 @@ const Body = (() => {
         el('p', {}, btn('- Glass', () => setWater(water - 1)), ' ', btn('+ Glass', () => setWater(water + 1), 'pri'))),
       booze: el('section', { className: 'card' }, el('h2', { textContent: 'Drinks today' }),
         el('p', { textContent: `Today ${summary().std} standard drinks. Last 7 days ${weekStd}.` }),
+        dryStrip(),
         el('div', { className: 'chips' }, ...DRINKS.map(d => btn('+ ' + d[0], () => logDrink(d), 'chip'))),
         ...alcohol.map(x => info(`${x.name} (${x.qty})`, `${x.std} standard drinks · ${x.kcal} kcal`, del('food', x.id))),
         el('p', { className: 'm', textContent: 'Anything else: search it under Food and pick a serving size. Drinks count towards your calories too.' })),
@@ -233,6 +246,6 @@ const Body = (() => {
     const P = { food: [meters, C.eaten], add: [C.add, credit], meals: [recipeCard(), C.meals], water: [C.water], booze: [C.booze], exercise: [C.move], goal: [C.goal] };
     return P[sub] || P.food;
   }
-  return { page, goals, search, per100, scale, burned, summary, focusSearch, stdOf };
+  return { page, goals, search, per100, scale, burned, summary, focusSearch, stdOf, dry };
 })();
 if (typeof module !== 'undefined') module.exports = Body;

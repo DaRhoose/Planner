@@ -1,7 +1,7 @@
 // Two-way sync with the user's own Supabase table. Newest user change wins.
 (function (root) {
   const stable = v => v && typeof v === 'object' ? Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
-  const LIST = { task: 'tasks', alarm: 'alarms', journal: 'journal', food: 'food', meals: 'meals', exercise: 'exercise', profile: 'profile', health: 'health', money: 'money', water: 'water', budgets: 'budgets', goals: 'goals' };
+  const LIST = { task: 'tasks', alarm: 'alarms', journal: 'journal', food: 'food', meals: 'meals', exercise: 'exercise', profile: 'profile', health: 'health', money: 'money', water: 'water', budgets: 'budgets', goals: 'goals', sleep: 'sleep', checkin: 'checkin' };
   const logId = l => `log:${l.taskId}|${l.type}|${l.type === 'done' ? l.due || l.at : l.at}`;
   const local = d => new Map([
     ...Object.entries(LIST).flatMap(([kind, list]) => d[list].map(x => [`${kind}:${x.id}`, { kind, body: x }])),

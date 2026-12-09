@@ -39,7 +39,7 @@ const G = (() => {
     const x = i => L0 + (points.length < 2 ? (W - 2 * L0) / 2 : i * (W - 2 * L0) / (points.length - 1)), y = v => H - B - (v - lo) / (hi - lo) * (H - T - B);
     const g = [sv('polyline', { points: points.map((p, i) => `${x(i)},${y(p[1])}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 4, 'stroke-linejoin': 'round' })];
     points.forEach((p, i) => {
-      g.push(sv('circle', { cx: x(i), cy: y(p[1]), r: 6, fill: color }, sv('title', {}, `${p[0]}: ${p[1]} kg`)));
+      g.push(sv('circle', { cx: x(i), cy: y(p[1]), r: 6, fill: color }, sv('title', {}, `${p[0]}: ${p[1]} ${opts.unit ?? 'kg'}`)));
       if (points.length <= 8 || i % Math.ceil(points.length / 8) === 0) g.push(sv('text', { x: x(i), y: H - 8, 'text-anchor': 'middle', class: 'ax' }, p[0].slice(5)));
     });
     if (opts.target) g.push(sv('line', { x1: 0, x2: W, y1: y(opts.target), y2: y(opts.target), class: 'tg' }), sv('text', { x: W - 4, y: y(opts.target) - 6, 'text-anchor': 'end', class: 'ax' }, `Goal ${opts.target} kg`));
@@ -105,5 +105,5 @@ const G = (() => {
     const want = sub === 'month' ? 'Month' : 'Week'; if (want !== period) { period = want; back = 0; }
     return rap();
   }
-  return { page, reset: () => { back = 0; } };
+  return { page, bars, lineChart, reset: () => { back = 0; } };
 })();

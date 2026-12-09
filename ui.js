@@ -108,7 +108,7 @@ const ICON2 = {
   Food: 'M4 11h16a8 8 0 0 1-16 0zM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4', Add: 'M12 5v14M5 12h14', Meals: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4',
   Water: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z', Goal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
   Overview: ICONS.Money, Spending: 'M4 7h16M4 12h16M4 17h10', Budgets: 'M4 20V10M10 20V4M16 20v-7M22 20H2', Bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
-  Savings: 'M5 11a7 6 0 0 1 14 0v5H5zM9 16v4M15 16v4M19 10h2', Journal: ICONS.Journal, Graphs: ICONS.Graphs, Week: ICONS.Graphs, Month: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', Settings: ICONS.Settings
+  Savings: 'M5 11a7 6 0 0 1 14 0v5H5zM9 16v4M15 16v4M19 10h2', Sleep: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z', SleepLog: 'M3 18h18M5 18v-6h14v6M7 12V9h4v3', Journal: ICONS.Journal, Graphs: ICONS.Graphs, Week: ICONS.Graphs, Month: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', Settings: ICONS.Settings
 };
 const icon2 = (name, size = 22) => sv('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICON2[name] || ICONS.Today }));
 
@@ -155,7 +155,7 @@ const T = {
   'life.timeline': { title: 'Timeline', icon: 'Timeline', line: () => `${L.upcoming(S, new Date(), 7).length} in the next 7 days`, page: () => lifeViews().Timeline() },
   'life.alarms': { title: 'Alarms', icon: 'Alarms', line: () => `${S.alarms.filter(a => a.on).length} on`, page: () => lifeViews().Alarms() },
   'life.history': { title: 'History', icon: 'History', line: () => { const wk = L.day(new Date(Date.now() - 6 * 864e5)); return `${S.log.filter(l => l.type === 'done' && l.at.slice(0, 10) >= wk).length} done this week`; }, page: () => lifeViews().History() },
-  body: { title: 'Body', icon: 'Body', parent: 'areas', tiles: ['body.exercise', 'body.nutrition', 'body.booze'], line: () => { const k = kcalLeft(); return k == null ? 'Set your goal' : k >= 0 ? `${k} kcal left` : `${-k} kcal over`; } },
+  body: { title: 'Body', icon: 'Body', parent: 'areas', tiles: ['body.exercise', 'body.nutrition', 'body.booze', 'body.sleep'], line: () => { const k = kcalLeft(); return k == null ? 'Set your goal' : k >= 0 ? `${k} kcal left` : `${-k} kcal over`; } },
   'body.exercise': { title: 'Exercise', icon: 'Exercise', line: () => `${Body.summary().steps.toLocaleString('en-NZ')} steps today`, page: () => Body.page('exercise') },
   'body.nutrition': { title: 'Nutrition', icon: 'Nutrition', tiles: ['body.food', 'body.add', 'body.meals', 'body.water', 'body.goal'], line: () => `${Body.summary().eaten.kcal.toLocaleString('en-NZ')} kcal today` },
   'body.food': { title: 'Food today', icon: 'Food', line: () => { const b = Body.summary(); return b.g ? `${b.eaten.kcal} of ${b.g.kcal} kcal` : `${b.eaten.kcal} kcal`; }, page: () => Body.page('food') },
@@ -163,15 +163,19 @@ const T = {
   'body.meals': { title: 'Meals and recipes', icon: 'Meals', line: () => `${S.meals.length} saved`, page: () => Body.page('meals') },
   'body.water': { title: 'Water', icon: 'Water', line: () => `${Body.summary().water} of 8 glasses`, page: () => Body.page('water') },
   'body.goal': { title: 'Goal and weight', icon: 'Goal', line: () => { const me = S.profile[0]; return me ? `${me.weight} kg, goal ${me.goal} kg` : 'Set your goal'; }, page: () => Body.page('goal') },
-  'body.booze': { title: 'Booze', icon: 'Booze', line: () => `${Body.summary().std} standard drinks today`, page: () => Body.page('booze') },
+  'body.booze': { title: 'Booze', icon: 'Booze', line: () => `${Body.dry(7).filter(x => x.dry).length} of 7 days alcohol-free`, page: () => Body.page('booze') },
+  'body.sleep': { title: 'Sleep', icon: 'Sleep', tiles: ['body.sleeplog', 'body.sleeptrends'], line: () => Sleep.line() },
+  'body.sleeplog': { title: 'Log sleep', icon: 'SleepLog', line: () => Sleep.loggedToday() ? 'Last night saved' : 'Log last night', page: () => Sleep.page('log') },
+  'body.sleeptrends': { title: 'Sleep trends', icon: 'Graphs', line: () => { const s = Sleep.stats(7); return s ? `${Sleep.hm(s.mins)} average this week` : 'Nothing yet'; }, page: () => Sleep.page('trends') },
   money: { title: 'Money', icon: 'Money', parent: 'areas', tiles: ['money.overview', 'money.spending', 'money.budgets', 'money.bills', 'money.savings'], line: () => `${Money.fmt(Money.summary().left)} left after bills` },
   'money.overview': { title: 'Overview', icon: 'Overview', line: () => `${Money.fmt(Money.summary().left)} left after bills`, page: () => Money.page('overview') },
   'money.spending': { title: 'Spending', icon: 'Spending', line: () => `${Money.fmt(Money.summary().out)} out this month`, page: () => Money.page('spending') },
   'money.budgets': { title: 'Budgets', icon: 'Budgets', line: () => { const b = Money.summary().budgets[0]; return b ? `${b.name}: ${Money.fmt(b.spent)} of ${Money.fmt(b.limit)}` : 'None set'; }, page: () => Money.page('budgets') },
   'money.bills': { title: 'Bills and pay days', icon: 'Bills', line: () => `${Money.fmt(Money.summary().toPay)} still to pay`, page: () => Money.page('bills') },
   'money.savings': { title: 'Savings goals', icon: 'Savings', line: () => `${S.goals.length} ${S.goals.length === 1 ? 'goal' : 'goals'}`, page: () => Money.page('savings') },
-  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
-  'mind.journal': { title: 'Journal', icon: 'Journal', line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight', page: () => J.page() },
+  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal', 'mind.past'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
+  'mind.journal': { title: 'Journal', icon: 'Journal', line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight', page: () => J.page('write') },
+  'mind.past': { title: 'Past entries', icon: 'History', line: () => `${S.journal.length} entries`, page: () => J.page('past') },
   graphs: { title: 'Graphs', icon: 'Graphs', parent: 'dash', tiles: ['graphs.week', 'graphs.month', 'graphs.charts'] },
   'graphs.week': { title: 'Weekly rap sheet', icon: 'Week', line: () => 'Monday to Sunday', page: () => G.page('week') },
   'graphs.month': { title: 'Monthly review', icon: 'Month', line: () => 'The whole month', page: () => G.page('month') },
@@ -230,9 +234,11 @@ function progressCard(x) {
   const std = Math.round(food.reduce((n, f) => n + (f.std || 0), 0) * 10) / 10, log = S.log.filter(l => l.at.slice(0, 10) >= x.wk);
   const saved = S.goals.reduce((n, gl) => n + gl.saved, 0), target = S.goals.reduce((n, gl) => n + gl.target, 0);
   const steps = S.health.filter(h => h.id >= x.wk).reduce((n, h) => n + h.steps, 0);
+  const sl = Sleep.stats(7), dryDays = Body.dry(7).filter(d => d.dry).length;
   const lines = [
+    ['body', 'Sleep', sl ? `${Sleep.hm(sl.mins)} a night, quality ${sl.quality} of 5` : 'Nothing logged this week', 'body.sleeptrends'],
     ['body', 'Nutrition', days ? `${Math.round(food.reduce((n, f) => n + (f.kcal || 0), 0) / days)} kcal a day${g ? ` (target ${g.kcal})` : ''}` : 'Nothing logged this week', 'body.food'],
-    ['body', 'Booze', `${std} standard drinks this week`, 'body.booze'],
+    ['body', 'Booze', `${dryDays} of 7 days alcohol-free, ${std} standard drinks`, 'body.booze'],
     ['body', 'Steps', `${steps.toLocaleString('en-NZ')} this week`, 'body.exercise'],
     ['body', 'Weight', me ? `${Math.round((me.weight - me.goal) * 10) / 10} kg to goal` : 'No goal yet', 'body.goal'],
     ['money', 'Savings', target ? `${Money.fmt(saved)} of ${Money.fmt(target)}` : 'No savings goals yet', 'money.savings'],
@@ -335,7 +341,7 @@ function settingsPage() {
     return [el('div', { className: 'cols' },
       el('section', { className: 'card' }, el('h2', { textContent: 'Look' }), el('p', {}, btn(light ? 'Switch to dark' : 'Switch to light', () => act('settings', { theme: light ? 'dark' : 'light' }), 'pri')),
         s.pin ? btn('Lock now', () => act('lock')) : ''),
-      syncCard, bankCard,
+      syncCard, bankCard, J.keyCard(),
       el('section', { className: 'card' }, el('h2', { textContent: 'Reminders' }),
         ...(S.phone ? [field('Remind me again', rm)] : [field('Quiet from (Mon to Fri)', qs), field('Quiet until', qe), field('Remind me', rm), field('Open on', sc),
         el('p', {}, el('label', { className: 'inl' }, as, ' Start when the computer starts'))]),
@@ -402,7 +408,7 @@ const receive = s => {
   if (at === 'settings' && same) return;
   const entries = s.journal.map(e => e.id + e.mod).join() + !!s.secret + s.locked, unchanged = entries === journalSeen; journalSeen = entries;
   if (at === 'mind.journal' && unchanged) return;
-  const eaten = JSON.stringify([s.food, s.meals, s.exercise, s.profile, s.health, s.watch, s.water, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
+  const eaten = JSON.stringify([s.food, s.meals, s.exercise, s.profile, s.health, s.watch, s.water, s.sleep, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
   if (areaOf(at) === 'body' && at !== 'body' && still) return;
   if (!was && !s.locked && (dlg.open || (at === 'settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
 api.onState(receive); api.state().then(receive);

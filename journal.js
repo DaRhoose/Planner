@@ -78,53 +78,88 @@ If they keep circling the same worry for reassurance, gently say so instead of r
     box.value = out.join('\n\n'); box.hidden = false; box.select();
   }
 
-  function page() {
-    used = Date.now();
-    const wrap = el('div');
-    if (!pass) {
-      const first = !S.journal.length && !S.secret;
-      const a = el('input', { type: 'password', placeholder: 'Journal passphrase' }), b = el('input', { type: 'password', placeholder: 'Type it again' }), msg = el('p', { className: 'w' });
-      const go = async () => {
-        if (a.value.length < 8) { msg.textContent = 'At least 8 characters.'; return; }
-        if (first && a.value !== b.value) { msg.textContent = 'Those do not match.'; return; }
-        pass = a.value; keys.clear(); cache = new Map();
-        const test = S.secret || S.journal[0]?.box;
-        if (test && !(await unseal(test).then(() => true, () => false))) { pass = null; keys.clear(); msg.textContent = 'Wrong passphrase.'; return; }
-        draw();
-      };
-      a.onkeydown = b.onkeydown = e => { if (e.key === 'Enter') go(); };
-      wrap.append(el('section', { className: 'card', style: 'max-width:480px' },
-        el('p', { className: 'm', textContent: first ? 'Pick a passphrase and use the same one on both devices. If you forget it, the journal cannot be recovered.' : 'Enter your journal passphrase.' }),
-        a, ' ', first ? b : '', ' ', btn('Open', go, 'pri'), msg));
-      return [wrap];
-    }
-    const list = el('div'), thread = el('div');
+  // Daily check-in: mood triangle and two anxiety sliders. Kept outside the locked journal so it works without the passphrase.
+  const PROMPTS = ['Something good today', 'A small win', "I'm grateful for", 'Fact or assumption?', 'On repeat in my head'];
+  const CORNERS = { happy: [120, 14], sad: [14, 196], angry: [226, 196] }, MID = [120, 135];
+  const inside = (x, y) => { const [a, b, c] = Object.values(CORNERS), d = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]);
+    const d1 = d([x, y], a, b), d2 = d([x, y], b, c), d3 = d([x, y], c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
+  function checkin() {
+    const day = L.day(new Date()), had = S.checkin.find(x => x.id === day), item = { id: day, mood: MID, anx: 3, peak: 3, ...had };
+    const save = () => act('put', { list: 'checkin', item });
+    const dot = sv('circle', { cx: item.mood[0], cy: item.mood[1], r: 11, fill: 'var(--mind)', stroke: 'var(--t)', 'stroke-width': 2.5 });
+    const svg = sv('svg', { viewBox: '0 0 240 210', class: 'tri', role: 'img', 'aria-label': 'Mood triangle: happy at the top, sad bottom left, angry bottom right, neutral in the middle' },
+      sv('polygon', { points: Object.values(CORNERS).map(p => p.join(',')).join(' '), fill: 'color-mix(in srgb, var(--mind) 10%, transparent)', stroke: 'var(--mind)', 'stroke-width': 2 }),
+      sv('circle', { cx: MID[0], cy: MID[1], r: 3, fill: 'var(--m)' }), dot);
+    let dragging = false;
+    const move = e => { const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 240, y = (e.clientY - r.top) / r.height * 210;
+      if (!inside(x, y)) return; item.mood = [Math.round(x), Math.round(y)]; dot.setAttribute('cx', x); dot.setAttribute('cy', y); };
+    svg.onpointerdown = e => { dragging = true; svg.setPointerCapture(e.pointerId); move(e); };
+    svg.onpointermove = e => { if (dragging) move(e); };
+    svg.onpointerup = () => { if (dragging) { dragging = false; save(); } };
+    const slide = (label, key) => {
+      const out = el('b', { className: 'accent', textContent: `${item[key]} of 10` });
+      const r = el('input', { type: 'range', min: 1, max: 10, step: 1, value: item[key], className: 'range', oninput: () => { item[key] = +r.value; out.textContent = `${r.value} of 10`; }, onchange: save });
+      return el('div', { style: 'margin-top:14px' }, el('div', { className: 'between' }, el('strong', { textContent: label }), out), r);
+    };
+    return el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: 'How today felt' }), el('span', { className: 'm small', textContent: had ? 'Saved' : 'Drag the dot' })),
+      el('div', { className: 'triwrap' }, el('span', { className: 'tl top', textContent: 'Happy' }), svg, el('div', { className: 'between m small' }, el('span', { textContent: 'Sad' }), el('span', { textContent: 'Neutral in the middle' }), el('span', { textContent: 'Angry' }))),
+      slide('Anxiety today, overall', 'anx'), slide('Anxiety at its peak', 'peak'));
+  }
+  function gate() {
+    const first = !S.journal.length && !S.secret;
+    const a = el('input', { type: 'password', placeholder: 'Journal passphrase' }), b = el('input', { type: 'password', placeholder: 'Type it again' }), msg = el('p', { className: 'w' });
+    const go2 = async () => {
+      if (a.value.length < 8) { msg.textContent = 'At least 8 characters.'; return; }
+      if (first && a.value !== b.value) { msg.textContent = 'Those do not match.'; return; }
+      pass = a.value; keys.clear(); cache = new Map();
+      const test = S.secret || S.journal[0]?.box;
+      if (test && !(await unseal(test).then(() => true, () => false))) { pass = null; keys.clear(); msg.textContent = 'Wrong passphrase.'; return; }
+      draw();
+    };
+    a.onkeydown = b.onkeydown = e => { if (e.key === 'Enter') go2(); };
+    return el('section', { className: 'card' }, el('h2', { textContent: 'Journal is locked' }),
+      el('p', { className: 'm', textContent: first ? 'Pick a passphrase and use the same one on both devices. If you forget it, the journal cannot be recovered.' : 'Enter your journal passphrase.' }),
+      el('div', { className: 'actions' }, a, first ? b : '', btn('Open', go2, 'pri')), msg);
+  }
+  function write() {
+    const thread = el('div');
     const text = el('textarea', { value: draft, placeholder: S.phone ? 'Type, or use the mic on your keyboard' : 'Type, or press Windows key + H to talk', oninput: () => { draft = text.value; used = Date.now(); } });
-    const dump = el('textarea', { hidden: true, readOnly: true });
     const current = S.journal.find(e => e.id === open);
     if (current) read(current).then(b => {
       if (!b) { thread.append(el('p', { className: 'w', textContent: 'Written with a different passphrase.' })); return; }
       thread.append(...b.messages.map(m => el('p', { className: m.role === 'user' ? 'say' : 'say reply', textContent: m.text })));
       if (b.summary) thread.append(...['positive', 'negative', 'themes'].map(k => el('p', { className: 'm', textContent: `${k[0].toUpperCase() + k.slice(1)}: ${b.summary[k].join(', ') || 'none'}` })));
     });
+    const chips = el('div', { className: 'chips' }, ...PROMPTS.map(p => btn(p, () => { text.value += (text.value.trim() ? '\n\n' : '') + p + ': '; draft = text.value; text.focus(); }, 'chip outline-a')));
+    return el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: current ? current.at.replace('T', ' ') : 'Tonight' }),
+        el('span', {}, current ? btn('New entry', () => { open = null; note = ''; draw(); }) : '', btn('Close journal', () => { lock(); draw(); }))),
+      thread, current ? '' : chips, text,
+      el('div', { className: 'actions', style: 'margin-top:12px' }, btn('Just save', () => add(false)), btn('Reply to me', () => add(true), 'pri'), current ? btn('Summarise', () => summarise(current)) : ''),
+      el('p', { className: 'w', textContent: busy ? 'Thinking...' : note }));
+  }
+  function past() {
+    const list = el('div'), dump = el('textarea', { hidden: true, readOnly: true });
     for (const e of [...S.journal].sort((x, y) => y.at.localeCompare(x.at))) {
-      const row = btn(e.at.replace('T', '  '), () => { open = e.id; note = ''; draw(); }, e.id === open ? 'full pri' : 'full');
+      const row = btn(e.at.replace('T', '  '), () => { open = e.id; note = ''; go('mind.journal'); }, 'full');
       list.append(row);
-      read(e).then(b => { if (b) row.textContent = `${e.at.replace('T', '  ')}  ${b.messages[0].text.slice(0, 40)}`; });
+      read(e).then(b => { if (b) row.textContent = `${e.at.replace('T', '  ')}  ${b.messages[0].text.slice(0, 60)}`; });
     }
+    return el('section', { className: 'card' }, el('h2', { textContent: `${S.journal.length} entries` }), list, S.journal.length ? '' : el('p', { className: 'm', textContent: 'Nothing written yet.' }),
+      el('p', {}, btn('Export as text', () => exportText(dump))), dump);
+  }
+  function keyCard() {
     const key = el('input', { type: 'password', placeholder: 'sk-ant-...' });
-    wrap.append(el('p', {}, btn('New entry', () => { open = null; note = ''; draw(); }), ' ', btn('Close journal', () => { lock(); draw(); })),
-      el('div', { className: 'cols' },
-        el('section', { className: 'card' }, el('h2', { textContent: current ? current.at.replace('T', ' ') : 'New entry' }), thread, text,
-          el('p', {}, btn('Just save', () => add(false)), ' ', btn('Reply to me', () => add(true), 'pri'), ' ', current ? btn('Summarise', () => summarise(current)) : ''),
-          el('p', { className: 'w', textContent: busy ? 'Thinking...' : note })),
-        el('section', { className: 'card' }, el('h2', { textContent: 'Past entries' }), list,
-          el('p', {}, btn('Export as text', () => exportText(dump))), dump,
-          el('h2', { textContent: S.secret ? 'API key saved on this device' : 'API key (for replies)' }), key,
-          btn('Save key', async () => { if (!key.value.trim()) return; await act('secret', await seal({ apiKey: key.value.trim() })); draw(); }))));
-    return [wrap];
+    return el('section', { className: 'card c-mind' }, el('h2', { textContent: 'Journal key' }),
+      el('p', { className: 'm', textContent: S.secret ? 'A key for replies is saved on this device.' : 'Add your Claude API key so the journal can reply.' }),
+      ...(pass ? [key, el('p', {}, btn('Save key', async () => { if (!key.value.trim()) return; await act('secret', await seal({ apiKey: key.value.trim() })); draw(); }, 'pri'))]
+        : [el('p', { className: 'm small', textContent: 'Open the journal first, then come back here to change the key.' })]));
+  }
+  function page(sub) {
+    used = Date.now();
+    if (sub === 'past') return [pass ? past() : gate()];
+    return [checkin(), pass ? write() : gate()];
   }
   // Closes itself after 10 minutes without use.
-  setInterval(() => { if (pass && !busy && Date.now() - used > 600000) { lock(); if (tab === 'Journal') draw(); } }, 30000);
-  return { page, lock, seal, unseal, setPass: p => { pass = p; keys.clear(); } };
+  setInterval(() => { if (pass && !busy && Date.now() - used > 600000) { lock(); if (typeof at === 'string' && at.startsWith('mind')) draw(); } }, 30000);
+  return { page, lock, seal, unseal, keyCard, setPass: p => { pass = p; keys.clear(); } };
 })();

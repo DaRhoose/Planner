@@ -27,6 +27,7 @@
       "money.js",
       "graphs.js",
       "bank.js",
+      "sleep.js",
       "icon.png"
     ],
     "win": {
