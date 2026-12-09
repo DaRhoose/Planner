@@ -10,7 +10,7 @@ const Drinks = (() => {
   const since = n => L.day(new Date(Date.now() - (n - 1) * 864e5));
   const inLast = n => S.food.filter(x => x.std && x.at.slice(0, 10) >= since(n));
   const log = (item, times = 1) => act('put', { list: 'food', item: { name: item.name, qty: times === 1 ? item.serve : `${times} x ${item.serve}`, ...Object.fromEntries(KEYS.map(k => [k, r1((item[k] || 0) * times)])),
-    std: r1(item.std * times), alc: r1(grams(item) * times), drink: true, src: item.src || 'My drinks', at: L.stamp(new Date()) } });
+    std: r1(item.std * times), alc: r1(grams(item) * times), drink: true, src: item.src || 'My drinks', at: stampFor() } });
 
   let q = '', picked = null;
   function find(text) {
@@ -21,8 +21,8 @@ const Drinks = (() => {
   const serveOf = (f, i) => { const [label, g] = f[2][i], per = Body.per100(f), std = Body.stdOf(label);
     return { name: f[0], serve: label.replace(/ \(.*/, '').replace(/^1 /, ''), ...Body.scale(per, g / 100), std, alc: r1(std * 10), src: 'NZ tables' }; };
   const describe = x => `${x.std} std · ${grams(x)} g alcohol · ${Math.round(x.kcal)} kcal`;
-  const strip = () => { const t = totals(drinksOn(L.day(new Date()))), dry = Body.dry(7).filter(d => d.dry).length;
-    return el('div', { className: 'stats' }, stat('Standard drinks today', t.std), stat('Alcohol today', `${t.g} g`), stat('Drink calories today', t.kcal), stat('Alcohol-free days', `${dry} of 7`)); };
+  const strip = () => { const t = totals(drinksOn(logDay)), dry = Body.dry(7).filter(d => d.dry).length;
+    return el('div', { className: 'stats' }, stat('Standard drinks', t.std), stat('Alcohol', `${t.g} g`), stat('Drink calories', t.kcal), stat('Alcohol-free days', `${dry} of 7`)); };
 
   function pickPanel() {
     if (!picked) return '';
@@ -38,15 +38,15 @@ const Drinks = (() => {
     const results = el('div'), box = el('input', { className: 'full search', value: q, placeholder: 'Search drinks: beer, cider, vodka, wine...' });
     const show = () => results.replaceChildren(...find(q).map(f => el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: f[0] }), el('span', { className: 'm', textContent: f[2].filter(s => Body.stdOf(s[0])).map(s => s[0].replace(/^1 /, '')).slice(0, 2).join(' · ') })), btn('Pick', () => { picked = f; draw(); }))));
     box.oninput = () => { q = box.value; show(); }; show();
-    const mine = S.mydrinks, today = drinksOn(L.day(new Date()));
-    return [strip(),
+    const mine = S.mydrinks, today = drinksOn(logDay);
+    return [dayPicker(), strip(),
       el('section', { className: 'card' }, el('h2', { textContent: 'My drinks' }),
         ...mine.map(x => { const n = el('input', { type: 'number', min: 1, step: 1, value: 1 }); n.style.width = '70px';
           return el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: `${x.name}` }), el('span', { className: 'm', textContent: `${x.serve} · ${describe(x)}` })), n, btn('Log', () => log(x, +n.value || 1), 'pri')); }),
         mine.length ? '' : el('p', { className: 'm', textContent: 'Save the drinks you usually have and log them in one tap. Search below, or make your own.' }),
         el('p', {}, btn('+ Make my own drink', () => editMine()))),
       el('section', { className: 'card' }, el('h2', { textContent: 'Search the NZ tables' }), box, pickPanel(), results),
-      el('section', { className: 'card' }, el('h2', { textContent: 'Drinks today' }),
+      el('section', { className: 'card' }, el('h2', { textContent: isToday() ? 'Drinks today' : `Drinks on ${nice(logDay)}` }),
         ...today.map(x => el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: `${x.name} (${x.qty})` }), el('span', { className: 'm', textContent: describe(x) })), btn('Remove', () => act('drop', { list: 'food', id: x.id })))),
         today.length ? '' : el('p', { className: 'm', textContent: 'Nothing today.' }))];
   }

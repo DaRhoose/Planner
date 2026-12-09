@@ -57,7 +57,7 @@ const Goals = (() => {
         ...p.objectives.map((o, oi) => el('div', { className: 'obj' },
           el('div', { className: 'between' }, el('label', { className: 'inl' + (o.done ? ' struck' : '') }, tick(o.done, () => upd(c => { c.objectives[oi].done = !o.done; })), ' ', el('strong', { textContent: o.text })),
             el('span', {}, btn('+ Action', () => ask('New action', 'Small action', t => upd(c => c.objectives[oi].actions.push({ id: newId(), text: t, done: false })))), btn('Remove', () => upd(c => c.objectives.splice(oi, 1))))),
-          ...o.actions.map((a, ai) => el('div', { className: 'act' }, el('label', { className: 'inl' + (a.done ? ' struck' : '') }, tick(a.done, () => upd(c => { c.objectives[oi].actions[ai].done = !a.done; })), ' ', a.text),
+          ...o.actions.map(a => ({ ...a, done: a.done || (a.taskId && S.log.some(l => l.taskId === a.taskId && l.type === 'done')) })).map((a, ai) => el('div', { className: 'act' }, el('label', { className: 'inl' + (a.done ? ' struck' : '') }, tick(a.done, () => upd(c => { c.objectives[oi].actions[ai].done = !a.done; })), ' ', a.text),
             a.taskId && S.tasks.some(t => t.id === a.taskId) ? el('span', { className: 'm small', textContent: 'Scheduled' }) : btn('Schedule', () => schedule(p, oi, ai))))
         )), p.objectives.length ? '' : el('p', { className: 'm', textContent: 'Break the goal into objectives, then small actions. Nothing is scheduled unless you choose to.' })),
       el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: 'Milestones' }), btn('+ Milestone', () => ask('New milestone', 'Milestone', (t, d) => upd(c => c.milestones.push({ id: newId(), text: t, date: d, done: false })), true))),

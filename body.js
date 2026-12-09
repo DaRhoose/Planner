@@ -37,7 +37,7 @@ const Body = (() => {
   let move = 'Walk, brisk', mins = '', handOpen = false;
   let q = '', picked = null, online = [], note = '', recipe = [];
   const num = (value, ph) => el('input', { type: 'number', min: 0, step: 'any', value: value ?? '', placeholder: ph || '' });
-  const logFood = (name, qty, n, more) => act('put', { list: 'food', item: { at: L.stamp(new Date()), name, qty, ...n, ...more } });
+  const logFood = (name, qty, n, more) => act('put', { list: 'food', item: { at: stampFor(), name, qty, ...n, ...more } });
   // Products already fetched from Open Food Facts are kept with the log entry, so they can be found again without going online.
   const remembered = words => {
     const seen = new Map(S.food.filter(x => x.per && words.every(w => x.name.toLowerCase().includes(w))).map(x => [x.name, x]));
@@ -77,7 +77,7 @@ const Body = (() => {
     for (let i = S.food.length - 1; i >= 0 && seen.size < 8; i--) { const x = S.food[i], k = x.name + '|' + x.qty; if (!seen.has(k)) seen.set(k, x); }
     return [...seen.values()];
   }
-  const again = x => { const { id, mod, at, ...rest } = x; return act('put', { list: 'food', item: { ...rest, at: L.stamp(new Date()) } }); };
+  const again = x => { const { id, mod, at, ...rest } = x; return act('put', { list: 'food', item: { ...rest, at: stampFor() } }); };
   let focus = false;
   const focusSearch = () => { focus = true; go('body.add'); };
   const del = (list, id) => btn('Remove', () => act('drop', { list, id }));
@@ -163,7 +163,7 @@ const Body = (() => {
     });
   }
   function page(sub, narrow) {
-    const day = L.day(new Date()), me = S.profile[0], g = me && goals(me);
+    const day = logDay, me = S.profile[0], g = me && goals(me);
     const today = S.food.filter(x => x.at.startsWith(day)), total = sum(today), since = L.day(new Date(Date.now() - 6 * 864e5));
     const meters = el('div', { className: 'stats' }, ...KEYS.map(k => meter(NAMES[k], total[k], g?.[k], k === 'kcal' ? '' : ' g')));
 
@@ -187,7 +187,7 @@ const Body = (() => {
     kind.onchange = length.oninput = refresh; refresh();
     const logMove = () => {
       if (!(+mins > 0)) return;
-      const item = { at: L.stamp(new Date()), name: move, mins: +mins, ...(me ? { kcal: burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins) } : {}) };
+      const item = { at: stampFor(), name: move, mins: +mins, ...(me ? { kcal: burned(MOVES.find(m => m[0] === move)[1], me.weight, +mins) } : {}) };
       mins = ''; act('put', { list: 'exercise', item });
     };
     const watch = S.health.find(x => x.id === day), moved = S.exercise.filter(x => x.at.startsWith(day));
@@ -204,30 +204,30 @@ const Body = (() => {
     const byHand = el('details', { open: handOpen }, el('summary', { textContent: 'Add a walk by hand' }), field('Activity', kind), field('Minutes', length), estimate, el('p', {}, btn('Log walk', logMove)));
     byHand.ontoggle = () => { handOpen = byHand.open; };
 
-    const water = summary().water, setWater = n => act('put', { list: 'water', item: { id: day, n: Math.max(0, n) } });
+    const water = summary(day).water, setWater = n => act('put', { list: 'water', item: { id: day, n: Math.max(0, n) } });
     const alcohol = today.filter(x => x.std), weekStd = Math.round(S.food.filter(x => x.std && x.at.slice(0, 10) >= since).reduce((n, x) => n + x.std, 0) * 10) / 10;
 
     const C = {
       add: el('section', { className: 'card' }, el('h2', { textContent: 'Add food' }), box,
         chips.length && !q ? el('div', { className: 'chips' }, ...chips.map(x => btn(`${x.name} (${x.qty})`, () => again(x), 'chip'))) : '',
         el('p', {}, btn('Search packaged food online', searchOnline), ' ', btn('Add my own item', ownItem)), amountPanel(), recipeCard(), el('p', { className: 'm', textContent: note }), results),
-      eaten: el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: 'Eaten today' }), btn('+ Add food', () => go('body.add'), 'pri')),
+      eaten: el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: isToday() ? 'Eaten today' : `Eaten on ${nice(day)}` }), btn('+ Add food', () => go('body.add'), 'pri')),
         el('p', { className: 'm small', textContent: `Food ${Math.round(today.filter(x => !x.std).reduce((n, x) => n + (x.kcal || 0), 0))} kcal · Drinks ${Math.round(today.filter(x => x.std).reduce((n, x) => n + (x.kcal || 0), 0))} kcal` }), ...today.map(x => info(`${x.name} (${x.qty})`, line(x) + (x.src ? ` · ${x.src}` : ''), del('food', x.id))),
         today.length ? el('p', {}, btn('Save some of these as a meal', () => makeMeal(today))) : el('p', { className: 'm', textContent: 'Nothing yet.' })),
       meals: el('section', { className: 'card' }, el('h2', { textContent: 'My meals and items' }), ...S.meals.map(m => {
         const times = num(1); times.style.width = '70px';
         return info(m.name, line(m) + (m.src ? ` · ${m.src}` : ''), times, btn('Log', () => { const n = parseFloat(times.value) || 0; if (n) logFood(m.name, `x ${n}`, scale(m, n), { src: m.src }); }, 'pri'), del('meals', m.id));
       }), S.meals.length ? '' : el('p', { className: 'm', textContent: 'Save your usuals here and log them in one tap.' })),
-      move: el('section', { className: 'card' }, el('h2', { textContent: 'Exercise today' }),
+      move: el('section', { className: 'card' }, el('h2', { textContent: isToday() ? 'Exercise today' : `Exercise on ${nice(day)}` }),
         watch ? el('p', { className: 'big', textContent: `${watch.steps.toLocaleString('en-NZ')} steps` }) : '', watch ? el('p', { className: 'm', textContent: `${km(watch.metres).slice(2)}${watch.kcal ? ` · ${watch.kcal} active kcal` : ''}` }) : '', link,
         ...(watch?.walks || []).map(w => info(`${w.name} at ${clock(w.start)}`, `${w.mins} minutes${km(w.metres)}${w.kcal ? `, about ${w.kcal} kcal` : ''} · Watch`)),
         ...moved.map(x => info(x.name, `${x.mins} minutes${x.kcal ? `, about ${x.kcal} kcal` : ''} · By hand`, del('exercise', x.id))),
         el('p', { textContent: `Today: ${sumUp(watch ? [watch] : [], moved)}.` }),
         el('p', { className: 'm', textContent: `Last 7 days: ${steps.toLocaleString('en-NZ')} steps, ${sumUp(week, S.exercise.filter(x => x.at.slice(0, 10) >= since))}.` }),
         byHand, el('p', { className: 'm', textContent: 'Your food target already allows for your activity level, so exercise is not added to it.' })),
-      water: el('section', { className: 'card' }, el('h2', { textContent: 'Water today' }),
+      water: el('section', { className: 'card' }, el('h2', { textContent: isToday() ? 'Water today' : `Water on ${nice(day)}` }),
         el('div', { className: 'dots' }, ...Array.from({ length: WATER }, (_, i) => el('span', { className: i < water ? 'on' : '' }))),
-        el('p', { className: 'm', textContent: `${water} of ${WATER} glasses today` }),
+        el('p', { className: 'm', textContent: `${water} of ${WATER} glasses` }),
         el('p', {}, btn('- Glass', () => setWater(water - 1)), ' ', btn('+ Glass', () => setWater(water + 1), 'pri'))),
       booze: el('section', { className: 'card' }, el('h2', { textContent: 'Drinks today' }),
         el('p', { textContent: `Today ${summary().std} standard drinks. Last 7 days ${weekStd}.` }),
@@ -244,7 +244,8 @@ const Body = (() => {
         el('p', {}, btn(me ? 'Update weight or details' : 'Add my details', () => details(me), 'pri')))
     };
     const credit = el('p', { className: 'm small', textContent: 'Food data: New Zealand Food Composition Database (Bioeconomy Science Institute and Ministry of Health), subject to the terms at foodcomposition.co.nz/terms. Packaged food: Open Food Facts (ODbL).' });
-    const P = { food: [meters, C.eaten], add: [C.add, credit], meals: [recipeCard(), C.meals], water: [C.water], booze: [C.booze], exercise: [C.move], goal: [C.goal] };
+    const pick = dayPicker();
+    const P = { food: [pick, meters, C.eaten], add: [pick, C.add, credit], meals: [pick, recipeCard(), C.meals], water: [pick, C.water], booze: [C.booze], exercise: [pick, C.move], goal: [C.goal] };
     return P[sub] || P.food;
   }
   return { page, goals, search, per100, scale, burned, summary, focusSearch, stdOf, dry };

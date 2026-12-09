@@ -39,7 +39,7 @@
       signOut: () => { delete get().sync; },
       mute: hours => { get().settings.muteUntil = hours ? Date.now() + hours * 3600000 : 0; },
       dayOff: on => { get().settings.dayOff = on ? L.day(new Date()) : ''; },
-      settings: s => { for (const k of ['quietStart', 'quietEnd', 'remindMins', 'screen', 'autoStart', 'theme', 'shortcuts']) if (k in s) get().settings[k] = s[k]; }
+      settings: s => { for (const k of ['quietStart', 'quietEnd', 'remindMins', 'screen', 'autoStart', 'theme', 'shortcuts', 'weekFilter']) if (k in s) get().settings[k] = s[k]; }
     };
   }
   if (typeof module !== 'undefined') module.exports = make; else root.makeActions = make;

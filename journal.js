@@ -72,7 +72,7 @@ If they keep circling the same worry for reassurance, gently say so instead of r
   }
   async function add(wantReply) {
     const text = draft.trim(); if (!text || busy) return;
-    const entry = S.journal.find(e => e.id === open) || { id: crypto.randomUUID(), at: L.stamp(new Date()) };
+    const entry = S.journal.find(e => e.id === open) || { id: crypto.randomUUID(), at: stampFor() };
     const body = entry.box ? await read(entry) : { messages: [] };
     body.messages.push({ role: 'user', text });
     busy = true; note = ''; draft = ''; open = entry.id;
@@ -109,7 +109,7 @@ If they keep circling the same worry for reassurance, gently say so instead of r
   const inside = (x, y) => { const [a, b, c] = Object.values(CORNERS), d = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]);
     const d1 = d([x, y], a, b), d2 = d([x, y], b, c), d3 = d([x, y], c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
   function checkin() {
-    const day = L.day(new Date()), had = plain('checkin').find(x => x.id === day), item = { id: day, mood: MID, anx: 3, peak: 3, ...had };
+    const day = logDay, had = plain('checkin').find(x => x.id === day), item = { id: day, mood: MID, anx: 3, peak: 3, vape: 0, exercised: false, what: '', ...had };
     const save = () => putSealed('checkin', item);
     const dot = sv('circle', { cx: item.mood[0], cy: item.mood[1], r: 11, fill: 'var(--mind)', stroke: 'var(--t)', 'stroke-width': 2.5 });
     const svg = sv('svg', { viewBox: '0 0 240 210', class: 'tri', role: 'img', 'aria-label': 'Mood triangle: happy at the top, sad bottom left, angry bottom right, neutral in the middle' },
@@ -126,9 +126,21 @@ If they keep circling the same worry for reassurance, gently say so instead of r
       const r = el('input', { type: 'range', min: 1, max: 10, step: 1, value: item[key], className: 'range', oninput: () => { item[key] = +r.value; out.textContent = `${r.value} of 10`; }, onchange: save });
       return el('div', { style: 'margin-top:14px' }, el('div', { className: 'between' }, el('strong', { textContent: label }), out), r);
     };
-    return el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: 'How today felt' }), el('span', { className: 'm small', textContent: had ? 'Saved' : 'Drag the dot' })),
+    // How much I vaped, from none to very heavy.
+    const VAPE = ['None', 'Light', 'Moderate', 'Heavy', 'Very heavy'];
+    const vape = el('div', { className: 'tabs seg' }, ...VAPE.map((v, i) => btn(v, e => { item.vape = i; [...vape.children].forEach((b, j) => b.classList.toggle('on', j === i)); save(); }, item.vape === i ? 'on' : '')));
+    const what = el('input', { value: item.what || '', placeholder: 'What did you do? (optional)', maxLength: 80, onchange: () => { item.what = what.value.trim(); save(); } });
+    const exYes = btn('Yes', () => { item.exercised = true; exYes.classList.add('on'); exNo.classList.remove('on'); what.hidden = false; save(); }, item.exercised ? 'on' : '');
+    const exNo = btn('No', () => { item.exercised = false; exNo.classList.add('on'); exYes.classList.remove('on'); what.hidden = true; save(); }, item.exercised ? '' : 'on');
+    what.hidden = !item.exercised;
+    const dr = Drinks.totals(Drinks.drinksOn(day));
+    const extras = [
+      el('div', { style: 'margin-top:16px' }, el('strong', { textContent: 'Vaping' }), vape),
+      el('div', { style: 'margin-top:12px' }, el('strong', { textContent: 'Exercised, beyond walking around work or home?' }), el('div', { className: 'tabs seg' }, exYes, exNo), what),
+      el('div', { className: 'between', style: 'margin-top:12px' }, el('span', {}, el('strong', { textContent: 'Drinks: ' }), el('span', { className: 'm', textContent: dr.std ? `${dr.std} standard drinks (${dr.g} g alcohol), from your Booze log` : 'none logged' })), btn('Log a drink', () => go('booze.log')))];
+    return el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: day === L.day(new Date()) ? 'How today felt' : `How ${nice(day)} felt` }), el('span', { className: 'm small', textContent: had ? 'Saved' : 'Drag the dot' })),
       el('div', { className: 'triwrap' }, el('span', { className: 'tl top', textContent: 'Happy' }), svg, el('div', { className: 'between m small' }, el('span', { textContent: 'Sad' }), el('span', { textContent: 'Neutral in the middle' }), el('span', { textContent: 'Angry' }))),
-      slide('Anxiety today, overall', 'anx'), slide('Anxiety at its peak', 'peak'));
+      slide('Anxiety overall', 'anx'), slide('Anxiety at its peak', 'peak'), ...extras);
   }
   function gate() {
     const sealed = [...S.projects, ...S.checkin].find(x => x.box)?.box, first = !S.journal.length && !S.secret && !sealed;
@@ -156,7 +168,7 @@ If they keep circling the same worry for reassurance, gently say so instead of r
       if (b.summary) thread.append(...['positive', 'negative', 'themes'].map(k => el('p', { className: 'm', textContent: `${k[0].toUpperCase() + k.slice(1)}: ${b.summary[k].join(', ') || 'none'}` })));
     });
     const chips = el('div', { className: 'chips' }, ...PROMPTS.map(p => btn(p, () => { text.value += (text.value.trim() ? '\n\n' : '') + p + ': '; draft = text.value; text.focus(); }, 'chip outline-a')));
-    return el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: current ? current.at.replace('T', ' ') : 'Tonight' }),
+    return el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: current ? current.at.replace('T', ' ') : logDay === L.day(new Date()) ? 'Tonight' : `Entry for ${nice(logDay)}` }),
         el('span', {}, current ? btn('New entry', () => { open = null; note = ''; draw(); }) : '', btn('Close journal', () => { lock(); draw(); }))),
       thread, current ? '' : chips, text,
       el('div', { className: 'actions', style: 'margin-top:12px' }, btn('Just save', () => add(false)), btn('Reply to me', () => add(true), 'pri'), current ? btn('Summarise', () => summarise(current)) : ''),
@@ -166,8 +178,8 @@ If they keep circling the same worry for reassurance, gently say so instead of r
     const list = el('div'), dump = el('textarea', { hidden: true, readOnly: true });
     for (const e of [...S.journal].sort((x, y) => y.at.localeCompare(x.at))) {
       const row = btn(e.at.replace('T', '  '), () => { open = e.id; note = ''; go('mind.journal'); }, 'full');
+      row.textContent = `${nice(e.at)}  ${e.at.slice(11, 16)}`;
       list.append(row);
-      read(e).then(b => { if (b) row.textContent = `${e.at.replace('T', '  ')}  ${b.messages[0].text.slice(0, 60)}`; });
     }
     return el('section', { className: 'card' }, el('h2', { textContent: `${S.journal.length} entries` }), list, S.journal.length ? '' : el('p', { className: 'm', textContent: 'Nothing written yet.' }),
       el('p', {}, btn('Export as text', () => exportText(dump))), dump);
@@ -211,7 +223,7 @@ If they keep circling the same worry for reassurance, gently say so instead of r
     if (sub === 'lookback') return pass ? [lookBack()] : [gate()];
     if (!pass) return [gate()];
     if (sub === 'past') return [past()];
-    return [checkin(), write()];
+    return [dayPicker('Entry for'), checkin(), write()];
   }
   // Closes itself after 10 minutes without use.
   setInterval(() => { if (pass && !busy && Date.now() - used > 600000) { lock(); if (typeof at === 'string' && at.startsWith('mind')) draw(); } }, 30000);

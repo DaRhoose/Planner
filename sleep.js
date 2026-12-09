@@ -22,22 +22,31 @@ const Sleep = (() => {
     return el('section', { className: 'card' }, el('div', { className: 'between' }, el('strong', { textContent: label }), out), r,
       el('div', { className: 'between m small' }, el('span', { textContent: loText }), el('span', { textContent: hiText })));
   }
+  // One entry per night, keyed by the morning you woke up. A saved night shows read-only until you tap Edit.
+  let editing = null;
   function logPage() {
-    const today = L.day(new Date()), had = S.sleep.find(x => x.id === today), prev = last();
-    if (!draft || draft.id !== today) draft = had ? { ...had } : { id: today, bed: prev?.bed || '22:30', wake: prev?.wake || '06:30', mins: 0, quality: 3, anx: 3, woke: 0 };
+    const day = logDay, had = S.sleep.find(x => x.id === day), prev = last(), pick = dayPicker('Morning of');
+    if (had && editing !== day) {
+      draft = null;
+      return [pick, el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: `Night before ${nice(day)}` }), btn('Edit', () => { editing = day; draw(); }, 'pri')),
+        el('p', { className: 'big2', textContent: hm(had.mins) }),
+        el('p', { className: 'm', textContent: `${clock(mins(had.bed))} to ${clock(mins(had.wake))} · quality ${had.quality} of 5 · bedtime anxiety ${had.anx} of 10 · woke ${had.woke} ${had.woke === 1 ? 'time' : 'times'}` }))];
+    }
+    if (!draft || draft.id !== day) draft = had ? { ...had } : { id: day, bed: prev?.bed || '22:30', wake: prev?.wake || '06:30', mins: 0, quality: 3, anx: 3, woke: 0 };
     if (!draft.mins) draft.mins = between(draft.bed, draft.wake);
     const bed = el('input', { type: 'time', value: draft.bed }), wake = el('input', { type: 'time', value: draft.wake }), dur = el('div', { className: 'num', textContent: hm(draft.mins) });
     const times = () => { draft.bed = bed.value || draft.bed; draft.wake = wake.value || draft.wake; draft.mins = between(draft.bed, draft.wake); dur.textContent = hm(draft.mins); };
     bed.onchange = wake.onchange = times;
     const step = d => { draft.mins = Math.max(0, Math.min(16 * 60, draft.mins + d)); dur.textContent = hm(draft.mins); };
-    return [had ? el('p', { className: 'm', textContent: 'Last night is saved. Change anything and save again.' }) : '',
+    return [pick,
       el('section', { className: 'card' }, el('div', { className: 'pair2' }, field('Went to bed', bed), field('Woke up', wake))),
       el('section', { className: 'card' }, el('div', { className: 'm small', textContent: 'Hours slept, in 30 minute steps' }),
         el('div', { className: 'between' }, btn('- 30m', () => step(-30)), dur, btn('+ 30m', () => step(30)))),
       slider('How well I slept', 'quality', 1, 5, 'Badly', 'Great'),
       slider('Anxiety at bedtime', 'anx', 1, 10, 'Calm', 'Very anxious'),
       slider('Times I woke in the night', 'woke', 0, 6, 'None', 'Six or more'),
-      btn(had ? 'Save changes' : 'Save last night', async () => { await act('put', { list: 'sleep', item: { ...draft } }); draft = null; go('body.sleep'); }, 'pri full big')];
+      el('div', { className: 'actions' }, btn(had ? 'Save changes' : 'Save this night', async () => { const { mod, ...item } = draft; await act('put', { list: 'sleep', item }); draft = null; editing = null; draw(); }, 'pri big'),
+        had ? btn('Cancel', () => { draft = null; editing = null; draw(); }) : '', had ? btn('Delete this night', () => modal('Delete this night?', [], 'Delete', async () => { await act('drop', { list: 'sleep', id: day }); editing = null; })) : '')];
   }
   function trendsPage() {
     const s7 = stats(7), s30 = stats(30);

@@ -61,7 +61,7 @@ const CAT = { Life: 'var(--life)', Body: 'var(--body)', Money: 'var(--money)', W
 function row(t, actions) {
   const today = L.day(new Date()), late = t.due.slice(0, 10) < today;
   const sub = t.snooze ? `Snoozed to ${nice(t.snooze.until)}: ${t.snooze.reason}` : `${t.cat}${t.money ? ' ' + Money.fmt(t.money.amount) : ''} · ${every(t)} · ${late ? 'Overdue since ' + nice(t.due) : nice(t.due) + ' ' + t.due.slice(11)}`;
-  const r = el('div', { className: 'row' }, el('span', { className: 'stripe', style: `background:${CAT[t.cat] || 'var(--m)'}` }), el('div', {}, el('strong', { textContent: t.title }), el('span', { className: late ? 'w' : 'm', textContent: sub })), ...actions);
+  const r = el('div', { className: 'row' }, el('span', { className: 'stripe', style: `background:${t.habit ? 'var(--mind)' : CAT[t.cat] || 'var(--m)'}` }), el('div', {}, el('strong', { textContent: t.title }), el('span', { className: late ? 'w' : 'm', textContent: sub })), ...actions);
   // On the phone, swipe a task to the right to tick it off.
   let x0 = null;
   r.ontouchstart = e => { x0 = e.touches[0].clientX; };
@@ -114,6 +114,21 @@ const ICON2 = {
 };
 const icon2 = (name, size = 22) => sv('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICON2[name] || ICONS.Today }));
 
+// ---- Logging for a past day: one shared date, never later than today ----
+let logDay = L.day(new Date());
+const isToday = () => logDay === L.day(new Date());
+const stampFor = () => isToday() ? L.stamp(new Date()) : `${logDay}T${L.stamp(new Date()).slice(11)}`;
+function dayPicker(label = 'Logging for') {
+  const today = L.day(new Date()); if (logDay > today) logDay = today;
+  const move = n => { const d = new Date(logDay + 'T12:00'); d.setDate(d.getDate() + n); const k = L.day(d); if (k <= today) { logDay = k; draw(); } };
+  const inp = el('input', { type: 'date', value: logDay, max: today, 'aria-label': label });
+  inp.onchange = () => { if (inp.value && inp.value <= today) { logDay = inp.value; draw(); } else inp.value = logDay; };
+  const next = btn('›', () => move(1), 'icon'); next.disabled = isToday(); next.setAttribute('aria-label', 'Next day');
+  const prev = btn('‹', () => move(-1), 'icon'); prev.setAttribute('aria-label', 'Previous day');
+  return el('div', { className: 'daypick' + (isToday() ? '' : ' past') }, el('span', { className: 'lbl', textContent: label }), prev, inp, next,
+    isToday() ? el('span', { className: 'm small', textContent: 'Today' }) : btn('Back to today', () => { logDay = today; draw(); }));
+}
+
 // ---- The screen tree: every screen, its parent, and the live line on its tile ----
 const narrow = () => innerWidth < 700;
 const kcalLeft = () => { const b = Body.summary(); return b.g ? b.g.kcal - b.eaten.kcal : null; };
@@ -133,10 +148,11 @@ const lifeViews = () => {
           t.snooze ? btn('Wake', () => act('wake', t.id)) : null, btn('Edit', () => editTask(t)),
           btn('Delete', () => modal('Delete ' + t.title + '?', [], 'Delete', () => act('remove', t.id).then(() => '')))].filter(Boolean))), 'No tasks yet.')],
       Timeline: () => {
-        const span = (name, days, skip) => card(name, L.upcoming(S, new Date(), days).slice(skip).slice(0, 80).map(u =>
+        const want = weekFilter();
+        const span = (name, days, skip) => card(name, L.upcoming(S, new Date(), days).slice(skip).filter(u => want.includes(u.urgency)).slice(0, 80).map(u =>
           el('div', { className: 'row' }, el('span', { className: 'stripe', style: `background:${CAT[u.cat] || 'var(--m)'}` }), el('div', {}, el('strong', { textContent: u.title }), el('span', { className: 'm', textContent: `${nice(u.date)} · ${u.cat}` })))), 'Nothing coming.');
         const wk = L.upcoming(S, new Date(), 7).length, mo = L.upcoming(S, new Date(), 31).length;
-        return [el('div', { className: 'cols' }, span('Next 7 days', 7, 0), span('Rest of the month', 31, wk), span('Rest of the year', 365, mo))];
+        return [urgencyFilter(), el('div', { className: 'cols' }, span('Next 7 days', 7, 0), span('Rest of the month', 31, wk), span('Rest of the year', 365, mo))];
       },
       Alarms: () => [S.phone ? '' : el('p', { className: 'm', textContent: 'Alarms ring on your phone only.' }), el('div', { className: 'actions' }, btn('+ Add alarm', () => editAlarm(), 'pri')),
         card('Your alarms', S.alarms.map(a => el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: `${a.time}  ${a.label}` }),
@@ -193,7 +209,8 @@ const T = {
   'mind.goal': { title: 'Goal', parent: 'mind.goals', page: () => Goals.detail() },
   'mind.habits': { title: 'Habits', icon: 'Habits', line: () => Goals.habitLine(), page: () => Goals.habitsPage() },
   'mind.past': { title: 'Past entries', icon: 'History', line: () => `${S.journal.length} entries`, page: () => J.page('past') },
-  graphs: { title: 'Graphs', icon: 'Graphs', parent: 'dash', tiles: ['graphs.week', 'graphs.month', 'graphs.charts'] },
+  graphs: { title: 'Graphs', icon: 'Graphs', parent: 'dash', tiles: ['graphs.weekly', 'graphs.week', 'graphs.month', 'graphs.charts'] },
+  'graphs.weekly': { title: 'Week by week', icon: 'Week', line: () => 'Sleep, mood, drinks and more', page: () => G.page('weekly') },
   'graphs.week': { title: 'Weekly rap sheet', icon: 'Week', line: () => 'Monday to Sunday', page: () => G.page('week') },
   'graphs.month': { title: 'Monthly review', icon: 'Month', line: () => 'The whole month', page: () => G.page('month') },
   'graphs.charts': { title: 'All charts', icon: 'Graphs', line: () => 'Every trend in one place', page: () => G.page('charts') },
@@ -208,7 +225,7 @@ const path = id => { const out = []; for (let x = T[id]?.parent; x && x !== 'are
 
 let at = 'dash', dashPage = 0, showLate = false, drawerOpen = false;
 const open = new Set();
-function go(id) { if (!T[id]) id = 'dash'; at = id; drawerOpen = false; if (dlg.open) dlg.close(); draw(); main.scrollTop = 0; window.scrollTo(0, 0); }
+function go(id) { if (!T[id]) id = 'dash'; if (id === 'dash') logDay = L.day(new Date()); at = id; drawerOpen = false; if (dlg.open) dlg.close(); draw(); main.scrollTop = 0; window.scrollTo(0, 0); }
 const shortcuts = () => (S.settings.shortcuts || []).filter(id => T[id]);
 function shortcutMenu() {
   const on = shortcuts().includes(at);
@@ -243,11 +260,22 @@ function todayList(x, limit) {
   if (x.now.length > limit) list.append(btn(`See all ${x.now.length} in Life`, () => go('life.today')));
   return list;
 }
+// Urgency filter for the week ahead, like an Excel filter: tick the levels to show.
+const LEVELS = [['high', 'High'], ['mid', 'Medium'], ['low', 'Low']];
+const weekFilter = () => S.settings.weekFilter || ['high', 'mid', 'low'];
+function urgencyFilter() {
+  const on = weekFilter(), set = v => act('settings', { weekFilter: v });
+  const all = el('input', { type: 'checkbox', checked: on.length === 3, onchange: e => set(e.target.checked ? ['high', 'mid', 'low'] : []) });
+  return el('div', { className: 'filter' }, el('label', { className: 'inl' }, all, ' All'),
+    ...LEVELS.map(([k, n]) => el('label', { className: 'inl' }, el('input', { type: 'checkbox', checked: on.includes(k), onchange: e => set(e.target.checked ? [...on, k] : on.filter(x => x !== k)) }), ' ' + n)));
+}
 function weekCard(x) {
   const end = L.day(new Date(Date.now() + 7 * 864e5)), today = L.day(new Date());
   const miles = J.plain('projects').filter(p => p.status === 'active').flatMap(p => p.milestones.filter(m => !m.done && m.date && m.date >= today && m.date <= end).map(m => ({ date: m.date, title: `${p.name}: ${m.text}`, cat: 'Goal' })));
-  const soon = [...L.upcoming(S, new Date(), 7), ...miles].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10);
-  return card('Coming up this week', soon.map(u => el('div', { className: 'soon' }, el('span', { className: 'm', textContent: nice(u.date).replace(/ \w+$/, '') }), el('span', { textContent: u.title }), el('i', { style: `background:${u.cat === 'Goal' ? 'var(--goals)' : CAT[u.cat] || 'var(--m)'}` }))), 'Nothing in the next week.');
+  const want = weekFilter(), soon = [...L.upcoming(S, new Date(), 7).filter(u => !u.habit && want.includes(u.urgency)), ...(want.includes('high') ? miles : [])].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 40);
+  const c = card('Coming up this week', soon.map(u => el('div', { className: 'soon' }, el('span', { className: 'm', textContent: nice(u.date).replace(/ \w+$/, '') }), el('span', { textContent: u.title }), el('i', { style: `background:${u.cat === 'Goal' ? 'var(--goals)' : CAT[u.cat] || 'var(--m)'}` }))), want.length ? 'Nothing at these levels in the next week.' : 'Tick a level to see what is coming.');
+  c.querySelector('h2').after(urgencyFilter());
+  return c;
 }
 function goalsCard() {
   if (!J.isOpen()) return card('Habits and goals', [el('p', { className: 'm', textContent: 'Mind is locked.' }), btn('Unlock Mind', () => go('mind'))], '');

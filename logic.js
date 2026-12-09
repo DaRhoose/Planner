@@ -70,7 +70,7 @@
       let d = new Date(t.due), i = 0;
       while (d && day(d) <= end && i++ < 5000) {
         const k = day(d);
-        if (k > start && (!t.snooze || k >= t.snooze.until)) out.push({ date: k, title: t.title, cat: t.cat });
+        if (k > start && (!t.snooze || k >= t.snooze.until)) out.push({ date: k, title: t.title, cat: t.cat, habit: !!t.habit, urgency: t.urgency || 'low' });
         if (t.unit === 'hours') break;
         d = next(t, d);
       }
