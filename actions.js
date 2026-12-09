@@ -16,7 +16,7 @@
       alarm(a) { a.mod = Date.now(); const list = get().alarms, i = list.findIndex(x => x.id === a.id); if (i >= 0) list[i] = a; else list.push({ ...a, id: uuid() }); },
       removeAlarm: id => { get().alarms = get().alarms.filter(a => a.id !== id); },
       put({ list, item }) {
-        if (!['food', 'meals', 'exercise', 'profile', 'money', 'water', 'budgets', 'goals', 'sleep', 'checkin', 'projects'].includes(list)) return false;
+        if (!['food', 'meals', 'exercise', 'profile', 'money', 'water', 'budgets', 'goals', 'sleep', 'checkin', 'projects', 'career'].includes(list)) return false;
         const all = get()[list], row = { ...item, id: item.id || uuid(), mod: Date.now() }, i = all.findIndex(x => x.id === row.id);
         if (i >= 0) all[i] = row; else all.push(row);
       },
@@ -33,7 +33,7 @@
         }
         return changed;
       },
-      drop({ list, id }) { if (['food', 'meals', 'exercise', 'money', 'budgets', 'goals', 'sleep', 'projects'].includes(list)) get()[list] = get()[list].filter(x => x.id !== id); },
+      drop({ list, id }) { if (['food', 'meals', 'exercise', 'money', 'budgets', 'goals', 'sleep', 'projects', 'career'].includes(list)) get()[list] = get()[list].filter(x => x.id !== id); },
       journal(e) { const list = get().journal, i = list.findIndex(x => x.id === e.id); if (i >= 0) list[i] = e; else list.push(e); },
       secret: box => { get().secret = box; },
       signOut: () => { delete get().sync; },

@@ -83,7 +83,7 @@
     const m = now.getHours() * 60 + now.getMinutes(), mins = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
     return m >= mins(s.quietStart) && m < mins(s.quietEnd);
   }
-  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], health: [], money: [], water: [], budgets: [], goals: [], sleep: [], checkin: [], projects: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true, theme: 'dark', shortcuts: [] } });
+  const blank = () => ({ tasks: [], alarms: [], journal: [], food: [], meals: [], exercise: [], profile: [], health: [], money: [], water: [], budgets: [], goals: [], sleep: [], checkin: [], projects: [], career: [], log: [], settings: { quietStart: '08:00', quietEnd: '17:00', remindMins: 120, muteUntil: 0, dayOff: '', screen: 0, pin: null, autoStart: true, theme: 'dark', shortcuts: [] } });
   // Everything the phone needs to ring or buzz for in the next week.
   function schedule(data, now) {
     const out = [], end = now.getTime() + 7 * 86400000, gap = data.settings.remindMins * 60000;

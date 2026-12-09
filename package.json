@@ -29,6 +29,7 @@
       "bank.js",
       "sleep.js",
       "goals.js",
+      "career.js",
       "icon.png"
     ],
     "win": {

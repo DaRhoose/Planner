@@ -110,7 +110,7 @@ const ICON2 = {
   Food: 'M4 11h16a8 8 0 0 1-16 0zM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4', Add: 'M12 5v14M5 12h14', Meals: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4',
   Water: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z', Goal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
   Overview: ICONS.Money, Spending: 'M4 7h16M4 12h16M4 17h10', Budgets: 'M4 20V10M10 20V4M16 20v-7M22 20H2', Bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
-  Savings: 'M5 11a7 6 0 0 1 14 0v5H5zM9 16v4M15 16v4M19 10h2', Sleep: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z', SleepLog: 'M3 18h18M5 18v-6h14v6M7 12V9h4v3', Habits: 'M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a6 6 0 0 0-10 3M20 12a8 8 0 0 1-14 5l-2 2v-6h6l-2 2a6 6 0 0 0 10-3', Journal: ICONS.Journal, Graphs: ICONS.Graphs, Week: ICONS.Graphs, Month: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', Settings: ICONS.Settings
+  Savings: 'M5 11a7 6 0 0 1 14 0v5H5zM9 16v4M15 16v4M19 10h2', Sleep: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z', SleepLog: 'M3 18h18M5 18v-6h14v6M7 12V9h4v3', Career: 'M4 8h16v11H4zM9 8V5h6v3', Skills: 'M12 3l2.5 5 5.5.8-4 3.9 1 5.5L12 15.6 7 18.2l1-5.5-4-3.9 5.5-.8z', Wins: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 3M16 6h3a3 3 0 0 1-3 3M12 13v4M9 21h6M10 17h4', Accounts: 'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18', Habits: 'M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a6 6 0 0 0-10 3M20 12a8 8 0 0 1-14 5l-2 2v-6h6l-2 2a6 6 0 0 0 10-3', Journal: ICONS.Journal, Graphs: ICONS.Graphs, Week: ICONS.Graphs, Month: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', Settings: ICONS.Settings
 };
 const icon2 = (name, size = 22) => sv('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICON2[name] || ICONS.Today }));
 
@@ -150,13 +150,19 @@ const lifeViews = () => {
 const T = {
   dash: { title: 'Dashboard' },
   areas: { title: 'Planner', parent: 'dash', tiles: ['life', 'body', 'money', 'mind'] },
-  life: { title: 'Life', icon: 'Life', parent: 'areas', tiles: ['life.today', 'life.tasks', 'life.timeline', 'life.alarms', 'life.history'],
+  life: { title: 'Life', icon: 'Life', parent: 'areas', tiles: ['life.today', 'life.tasks', 'life.timeline', 'life.alarms', 'life.history', 'life.career'],
     line: () => { const l = leftToday(); return `${l.length} left today`; } },
   'life.today': { title: 'Today', icon: 'Today', line: () => `${leftToday().length} left`, page: () => lifeViews().Today() },
   'life.tasks': { title: 'Tasks', icon: 'Tasks', line: () => `${S.tasks.length} set up`, page: () => lifeViews()['All tasks']() },
   'life.timeline': { title: 'Timeline', icon: 'Timeline', line: () => `${L.upcoming(S, new Date(), 7).length} in the next 7 days`, page: () => lifeViews().Timeline() },
   'life.alarms': { title: 'Alarms', icon: 'Alarms', line: () => `${S.alarms.filter(a => a.on).length} on`, page: () => lifeViews().Alarms() },
   'life.history': { title: 'History', icon: 'History', line: () => { const wk = L.day(new Date(Date.now() - 6 * 864e5)); return `${S.log.filter(l => l.type === 'done' && l.at.slice(0, 10) >= wk).length} done this week`; }, page: () => lifeViews().History() },
+  'life.career': { title: 'Career', icon: 'Career', tiles: ['career.skills', 'career.wins', 'career.projects', 'career.notes', 'career.goals'], line: () => `${S.career.length} entries` },
+  'career.skills': { title: 'Skills', icon: 'Skills', line: () => Career.line('skills'), page: () => Career.page('skills') },
+  'career.wins': { title: 'Wins and feedback', icon: 'Wins', line: () => Career.line('wins'), page: () => Career.page('wins') },
+  'career.projects': { title: 'Projects', icon: 'Tasks', line: () => Career.line('projects'), page: () => Career.page('projects') },
+  'career.notes': { title: 'System notes', icon: 'Meals', line: () => Career.line('notes'), page: () => Career.page('notes') },
+  'career.goals': { title: 'Development goals', icon: 'Goal', line: () => Career.line('goals'), page: () => Career.page('goals') },
   body: { title: 'Body', icon: 'Body', parent: 'areas', tiles: ['body.exercise', 'body.nutrition', 'body.booze', 'body.sleep'], line: () => { const k = kcalLeft(); return k == null ? 'Set your goal' : k >= 0 ? `${k} kcal left` : `${-k} kcal over`; } },
   'body.exercise': { title: 'Exercise', icon: 'Exercise', line: () => `${Body.summary().steps.toLocaleString('en-NZ')} steps today`, page: () => Body.page('exercise') },
   'body.nutrition': { title: 'Nutrition', icon: 'Nutrition', tiles: ['body.food', 'body.add', 'body.meals', 'body.water', 'body.goal'], line: () => `${Body.summary().eaten.kcal.toLocaleString('en-NZ')} kcal today` },
@@ -169,14 +175,17 @@ const T = {
   'body.sleep': { title: 'Sleep', icon: 'Sleep', tiles: ['body.sleeplog', 'body.sleeptrends'], line: () => Sleep.line() },
   'body.sleeplog': { title: 'Log sleep', icon: 'SleepLog', line: () => Sleep.loggedToday() ? 'Last night saved' : 'Log last night', page: () => Sleep.page('log') },
   'body.sleeptrends': { title: 'Sleep trends', icon: 'Graphs', line: () => { const s = Sleep.stats(7); return s ? `${Sleep.hm(s.mins)} average this week` : 'Nothing yet'; }, page: () => Sleep.page('trends') },
-  money: { title: 'Money', icon: 'Money', parent: 'areas', tiles: ['money.overview', 'money.spending', 'money.budgets', 'money.bills', 'money.savings'], line: () => `${Money.fmt(Money.summary().left)} left after bills` },
+  money: { title: 'Money', icon: 'Money', parent: 'areas', tiles: ['money.overview', 'money.accounts', 'money.spending', 'money.budgets', 'money.bills', 'money.savings'], line: () => `${Money.fmt(Money.summary().left)} left after bills` },
   'money.overview': { title: 'Overview', icon: 'Overview', line: () => `${Money.fmt(Money.summary().left)} left after bills`, page: () => Money.page('overview') },
+  'money.accounts': { title: 'Accounts', icon: 'Accounts', line: () => `${Money.accounts().length} accounts`, page: () => Money.page('accounts') },
+  'money.account': { title: 'Account', page: () => Money.page('account') },
   'money.spending': { title: 'Spending', icon: 'Spending', line: () => `${Money.fmt(Money.summary().out)} out this month`, page: () => Money.page('spending') },
   'money.budgets': { title: 'Budgets', icon: 'Budgets', line: () => { const b = Money.summary().budgets[0]; return b ? `${b.name}: ${Money.fmt(b.spent)} of ${Money.fmt(b.limit)}` : 'None set'; }, page: () => Money.page('budgets') },
   'money.bills': { title: 'Bills and pay days', icon: 'Bills', line: () => `${Money.fmt(Money.summary().toPay)} still to pay`, page: () => Money.page('bills') },
   'money.savings': { title: 'Savings goals', icon: 'Savings', line: () => `${S.goals.length} ${S.goals.length === 1 ? 'goal' : 'goals'}`, page: () => Money.page('savings') },
-  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal', 'mind.past', 'mind.goals', 'mind.habits'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
+  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal', 'mind.past', 'mind.lookback', 'mind.goals', 'mind.habits'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
   'mind.journal': { title: 'Journal', icon: 'Journal', line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight', page: () => J.page('write') },
+  'mind.lookback': { title: 'Look back', icon: 'Month', line: () => 'This month, on request', page: () => J.page('lookback') },
   'mind.goals': { title: 'Goals', icon: 'Goal', line: () => Goals.goalLine(), page: () => Goals.list() },
   'mind.goal': { title: 'Goal', parent: 'mind.goals', page: () => Goals.detail() },
   'mind.habits': { title: 'Habits', icon: 'Habits', line: () => Goals.habitLine(), page: () => Goals.habitsPage() },
@@ -189,7 +198,7 @@ const T = {
 };
 // Leaves take their parent from the id: 'body.water' sits under 'body.nutrition' when that group lists it.
 for (const [id, n] of Object.entries(T)) for (const c of n.tiles || []) T[c].parent = id;
-T['mind.goal'].parent = 'mind.goals';
+T['mind.goal'].parent = 'mind.goals'; T['money.account'].parent = 'money.accounts';
 const AREAS = ['life', 'body', 'money', 'mind'];
 const areaOf = id => { for (let x = id; x; x = T[x]?.parent) if (AREAS.includes(x)) return x; return ''; };
 const path = id => { const out = []; for (let x = T[id]?.parent; x && x !== 'areas' && x !== 'dash'; x = T[x].parent) out.unshift(x); return out; };

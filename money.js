@@ -81,7 +81,29 @@ const Money = (() => {
     return { inn, out, toPay, left: Math.round((inn - out - toPay) * 100) / 100, budgets, next };
   }
 
+  // Bank entries carry their account name; anything typed in by hand is grouped as Manual.
+  const accounts = () => [...new Set(S.money.map(x => x.acct || 'Manual'))].sort((a, b) => a === 'Manual' ? 1 : b === 'Manual' ? -1 : a.localeCompare(b));
+  let acctOpen = null;
+  function accountsPage() {
+    const month = L.day(new Date()).slice(0, 7);
+    return [el('div', { className: 'tilegrid' }, ...accounts().map(a => { const l = real(S.money.filter(x => (x.acct || 'Manual') === a && x.at.startsWith(month)));
+      return el('button', { type: 'button', className: 'tilec c-money', onclick: () => { acctOpen = a; T['money.account'].title = a; go('money.account'); } }, el('span', { className: 'ic' }, icon2('Overview')),
+        el('span', {}, el('b', { textContent: a }), el('small', { textContent: `${fmt(total(l.filter(x => x.dir === 'in')))} in, ${fmt(total(l.filter(x => x.dir === 'out')))} out this month` }))); })),
+      accounts().length ? '' : el('p', { className: 'm', textContent: 'Nothing recorded yet. Connect the bank feed in Settings, or add entries under Spending.' })];
+  }
+  function accountPage() {
+    if (!acctOpen) return accountsPage();
+    T['money.account'].title = acctOpen;
+    const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() - back, 1), month = L.day(first).slice(0, 7);
+    const list = S.money.filter(x => (x.acct || 'Manual') === acctOpen && x.at.startsWith(month)).sort((a, b) => b.at.localeCompare(a.at)), r = real(list);
+    return [el('div', { className: 'month' }, btn('Earlier', () => { back++; draw(); }), el('strong', { textContent: first.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' }) }), back ? btn('Later', () => { back--; draw(); }) : ''),
+      el('div', { className: 'stats' }, stat('In', fmt(total(r.filter(x => x.dir === 'in')))), stat('Out', fmt(total(r.filter(x => x.dir === 'out')))), stat('Transfers', fmt(total(list.filter(x => x.cat === 'Transfer'))))),
+      el('section', { className: 'card' }, el('h2', { textContent: 'Entries' }), ...list.map(x => line(`${x.dir === 'in' ? '+' : '-'}${fmt(x.amount)} ${x.note || x.cat}`, `${x.cat} · ${nice(x.at)}`, 'm', btn('Edit', () => entry(x)))),
+        list.length ? '' : el('p', { className: 'm', textContent: 'Nothing this month.' }))];
+  }
   function page(sub, narrow) {
+    if (sub === 'accounts') return accountsPage();
+    if (sub === 'account') return accountPage();
     const now = new Date(), first = new Date(now.getFullYear(), now.getMonth() - back, 1), month = L.day(first).slice(0, 7);
     const list = S.money.filter(x => x.at.startsWith(month)).sort((a, b) => b.at.localeCompare(a.at) || b.mod - a.mod);
     const out = real(list.filter(x => x.dir === 'out')), sm = summary(month);
@@ -128,6 +150,6 @@ const Money = (() => {
     const P = { overview: [month0, stats, C.where], spending: [adds, month0, C.entries], budgets: [C.budgets], bills: [el('div', { className: 'actions' }, btn('+ Bill or pay day', () => bill(), 'pri')), C.bills], savings: [C.goals] };
     return P[sub] || P.overview;
   }
-  return { page, due, monthly, fmt, summary, entry, total, real };
+  return { page, due, monthly, fmt, summary, entry, total, real, accounts };
 
 })();

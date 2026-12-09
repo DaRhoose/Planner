@@ -154,8 +154,36 @@ If they keep circling the same worry for reassurance, gently say so instead of r
       ...(pass ? [key, el('p', {}, btn('Save key', async () => { if (!key.value.trim()) return; await act('secret', await seal({ apiKey: key.value.trim() })); draw(); }, 'pri'))]
         : [el('p', { className: 'm small', textContent: 'Open the journal first, then come back here to change the key.' })]));
   }
+  // Monthly look back: sends only the short summaries already made for that month's entries, plus the daily ratings, and only when asked.
+  let lbBack = 0, lbText = '', lbFor = '';
+  async function lookBackRun(month, sums, ratings) {
+    busy = true; note = ''; draw();
+    try {
+      lbText = await ask(`${STYLE}\nYou are reviewing a month of journal summaries, not full entries. Using only what is written there, name: recurring themes, things that went well, small wins, and thought patterns that keep coming back. Keep each to a few short lines. No advice and no diagnosis.`,
+        [{ role: 'user', content: `Month: ${month}\n\nEntry summaries:\n${sums.join('\n')}\n\nDaily ratings (anxiety overall/peak, out of 10):\n${ratings.join('\n') || 'none'}` }], 900);
+      lbFor = month;
+    } catch (e) { note = 'Could not look back: ' + e.message; }
+    busy = false; draw();
+  }
+  function lookBack() {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - lbBack);
+    const month = L.day(d).slice(0, 7), label = d.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
+    const entries = S.journal.filter(e => e.at.startsWith(month)), box = el('div');
+    const ratings = S.checkin.filter(c => c.id.startsWith(month)).sort((a, b) => a.id.localeCompare(b.id)).map(c => `${c.id}: ${c.anx}/${c.peak}`);
+    const out = el('section', { className: 'card' }, el('div', { className: 'month' }, btn('Earlier', () => { lbBack++; draw(); }), el('strong', { textContent: label }), lbBack ? btn('Later', () => { lbBack--; draw(); }) : ''), box);
+    Promise.all(entries.map(read)).then(bodies => {
+      const sums = bodies.map((b, i) => b?.summary ? `${entries[i].at.slice(0, 10)}: good: ${b.summary.positive.join('; ')} | hard: ${b.summary.negative.join('; ')} | themes: ${b.summary.themes.join('; ')}` : null).filter(Boolean);
+      const missing = entries.length - sums.length;
+      box.append(el('p', { className: 'm', textContent: `${entries.length} entries this month, ${sums.length} with a summary.${missing ? ` ${missing} have no summary yet; open them under Past entries and tap Summarise if you want them included.` : ''}` }),
+        sums.length ? btn(busy ? 'Thinking...' : 'Look back at this month', () => lookBackRun(label, sums, ratings), 'pri') : el('p', { className: 'm', textContent: 'Nothing to look back on yet.' }),
+        el('p', { className: 'w', textContent: note }),
+        lbText && lbFor === label ? el('div', { className: 'say reply', textContent: lbText }) : '');
+    });
+    return out;
+  }
   function page(sub) {
     used = Date.now();
+    if (sub === 'lookback') return [pass ? lookBack() : gate()];
     if (sub === 'past') return [pass ? past() : gate()];
     return [checkin(), pass ? write() : gate()];
   }
