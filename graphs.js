@@ -100,10 +100,10 @@ const G = (() => {
         [['Done', 'var(--life)'], ['Snoozed', 'var(--m)'], ['Missed', 'var(--warn)']])];
   }
 
-  function page(sub, narrow) {
-    const want = sub === 'Month' ? 'Month' : 'Week'; if (want !== period) { period = want; back = 0; }
-    return [tabs('Graphs', ['Week', 'Month']), el('h2', { className: 'section', textContent: period === 'Week' ? 'Rap sheet' : 'Monthly review' }), ...rap(),
-      el('h2', { className: 'section', textContent: 'Trends' }), el('div', { className: 'cols' }, ...trends())];
+  function page(sub) {
+    if (sub === 'charts') return [el('div', { className: 'cols' }, ...trends())];
+    const want = sub === 'month' ? 'Month' : 'Week'; if (want !== period) { period = want; back = 0; }
+    return rap();
   }
   return { page, reset: () => { back = 0; } };
 })();

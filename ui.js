@@ -100,79 +100,23 @@ const ICONS = {
 };
 const icon = (name, size = 20) => sv('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICONS[name] }));
 
-// ---- Where we are ----
+const ICON2 = {
+  Life: ICONS.Life, Body: ICONS.Body, Money: ICONS.Money, Mind: 'M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V4a3 3 0 0 0-3 0M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0',
+  Today: ICONS.Today, Tasks: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', Timeline: 'M4 6h16M4 12h10M4 18h13',
+  Alarms: 'M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 10v3l2 2M5 3L2 6M19 3l3 3', History: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4l3 2',
+  Exercise: ICONS.Body, Nutrition: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 6 0 8v10', Booze: 'M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v7M9 21h6',
+  Food: 'M4 11h16a8 8 0 0 1-16 0zM8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4', Add: 'M12 5v14M5 12h14', Meals: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4',
+  Water: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z', Goal: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+  Overview: ICONS.Money, Spending: 'M4 7h16M4 12h16M4 17h10', Budgets: 'M4 20V10M10 20V4M16 20v-7M22 20H2', Bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  Savings: 'M5 11a7 6 0 0 1 14 0v5H5zM9 16v4M15 16v4M19 10h2', Journal: ICONS.Journal, Graphs: ICONS.Graphs, Week: ICONS.Graphs, Month: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', Settings: ICONS.Settings
+};
+const icon2 = (name, size = 22) => sv('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, sv('path', { d: ICON2[name] || ICONS.Today }));
+
+// ---- The screen tree: every screen, its parent, and the live line on its tile ----
 const narrow = () => innerWidth < 700;
-let area = narrow() ? 'Home' : 'Today';
-const sub = { Life: 'Today', Body: 'Food', Money: 'Overview', Graphs: 'Week' };
-const SHADE = { Life: 'life', Body: 'body', Money: 'money', Journal: 'journal' };
-function go(a, s) { area = a; if (s) sub[a] = s; if (dlg.open) dlg.close(); draw(); main.scrollTop = 0; }
-const tabs = (a, names) => el('div', { className: 'tabs', role: 'tablist' }, ...names.map(n => btn(n, () => go(a, n), sub[a] === n ? 'on' : '')));
-const graphsBtn = () => el('button', { className: 'wide', type: 'button', onclick: () => go('Graphs') }, icon('Graphs', 18), ' Graphs and history');
-const quick = () => el('div', { className: 'actions' },
-  btn('+ Task', () => editTask(), 'q life'), btn('+ Food', () => Body.focusSearch(), 'q body'), btn('+ Spent', () => Money.entry(null, 'out'), 'q money'), btn('+ Journal', () => go('Journal'), 'q journal'));
-
-// ---- Numbers the dashboard and home share ----
-function glance() {
-  const now = new Date(), key = L.day(now), left = L.today(S, now), late = left.filter(t => t.due.slice(0, 10) < key);
-  const done = S.log.filter(l => l.type === 'done' && l.at.startsWith(key)).length;
-  const weekAgo = L.day(new Date(Date.now() - 6 * 864e5));
-  return { left, late, done, b: Body.summary(), m: Money.summary(), nights: new Set(S.journal.filter(e => e.at.slice(0, 10) >= weekAgo).map(e => e.at.slice(0, 10))).size,
-    wrote: S.journal.some(e => e.at.startsWith(key)) };
-}
-const taskButtons = t => [btn(t.money ? (t.money.dir === 'in' ? 'Got it' : 'Paid') : 'Done', () => act('done', t.id), 'pri'), btn('Snooze', () => snoozeTask(t))];
-function areaCard(name, badge, ...body) {
-  return el('section', { className: `card area c-${SHADE[name]}`, onclick: e => { if (!e.target.closest('button')) go(name); } },
-    el('div', { className: 'between' }, el('h2', { textContent: name }), el('span', { className: 'badge', textContent: badge })), ...body);
-}
-
-const pages = {
-  Home() {
-    const x = glance(), b = x.b, kcalLeft = b.g ? b.g.kcal - b.eaten.kcal : null;
-    const tile = (name, line) => el('button', { className: `tile t-${SHADE[name]}`, type: 'button', onclick: () => go(name) }, icon(name, 30), el('span', {}, el('b', { textContent: name }), el('small', { textContent: line })));
-    const nextBill = x.m.next ? `${x.m.next.t.title} ${x.m.next.date === L.day(new Date()) ? 'today' : nice(x.m.next.date)}` : 'Nothing due';
-    return [el('div', { className: 'between' }, el('div', {}, el('div', { className: 'm', textContent: new Date().toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long' }) }),
-        el('h1', { textContent: x.left.length ? `${x.left.length} ${x.left.length === 1 ? 'thing' : 'things'} left` : 'All done today' })),
-        el('button', { className: 'icon', type: 'button', 'aria-label': 'Settings', onclick: () => go('Settings') }, icon('Settings'))),
-      S.update ? btn('Update available', () => act('installUpdate'), 'pri full') : '',
-      el('div', { className: 'tiles' },
-        tile('Life', x.late.length ? `${x.left.length} left, ${x.late.length} overdue` : `${x.left.length} left today`),
-        tile('Body', kcalLeft == null ? 'Set your goal' : kcalLeft >= 0 ? `${kcalLeft} kcal left` : `${-kcalLeft} kcal over`),
-        tile('Money', nextBill), tile('Journal', x.wrote ? 'Written today' : 'Write tonight')),
-      el('button', { className: 'glance', type: 'button', onclick: () => go('Today') }, el('span', {}, icon('Today'), ' Today at a glance'), el('span', { className: 'm', textContent: 'Swipe left' })),
-      graphsBtn()];
-  },
-  Today() {
-    const x = glance(), b = x.b, g = b.g, n = narrow(), total = x.done + x.left.length;
-    const lifeRing = ring(total ? x.done / total : 0, 'var(--life)', `${x.done}/${total}`, 'done');
-    const kcalRing = ring(g ? b.eaten.kcal / g.kcal : 0, 'var(--body)', b.eaten.kcal.toLocaleString('en-NZ'), g ? `of ${g.kcal.toLocaleString('en-NZ')}` : 'kcal');
-    const stepRing = ring(b.steps / 8000, 'var(--body)', b.steps >= 1000 ? (b.steps / 1000).toFixed(1) + 'k' : b.steps, 'steps');
-    const worst = x.m.budgets[0];
-    const list = card('Today\'s list', x.left.slice(0, n ? 4 : 12).map(t => row(t, taskButtons(t))), 'Nothing left for today. Nice.');
-    if (x.left.length > (n ? 4 : 12)) list.append(btn(`See all ${x.left.length} on Life`, () => go('Life', 'Today')));
-    if (n) return [
-      el('section', { className: 'card rings' }, lifeRing, kcalRing, stepRing),
-      el('section', { className: 'card' }, ...(g ? [el('div', { className: 'between' }, el('strong', { textContent: 'Protein' }), el('span', { className: 'm', textContent: `${b.eaten.p} of ${g.p} g` })), bar(b.eaten.p / g.p, 'var(--body)')] : []),
-        el('div', { className: 'between', style: 'margin-top:12px' }, el('strong', { textContent: 'Water' }), el('span', { className: 'm', textContent: `${b.water} of ${b.waterGoal} glasses` })),
-        el('div', { className: 'dots' }, ...Array.from({ length: b.waterGoal }, (_, i) => el('span', { className: i < b.water ? 'on' : '' })))),
-      el('section', { className: 'card c-money between', onclick: () => go('Money') }, el('div', {}, el('div', { className: 'm small', textContent: 'Left after bills this month' }), el('b', { className: 'num accent', textContent: Money.fmt(x.m.left) })),
-        worst ? el('div', { className: 'm small', style: 'text-align:right', textContent: `${worst.name}\n${Money.fmt(worst.spent)} of ${Money.fmt(worst.limit)}` }) : ''),
-      list, graphsBtn()];
-    const soon = L.upcoming(S, new Date(), 7).slice(0, 7);
-    return [el('div', { className: 'between top' }, el('div', {}, el('div', { className: 'm', textContent: new Date().toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long' }) }),
-        el('h1', { textContent: x.left.length ? `${x.left.length} ${x.left.length === 1 ? 'thing' : 'things'} left today` : 'All done today' })), quick()),
-      el('div', { className: 'grid4' },
-        areaCard('Life', `${x.done} of ${total} done`, el('div', { className: 'pair' }, lifeRing, el('div', {}, el('b', { className: 'num', textContent: x.left.length }), el('div', { className: 'm small', textContent: x.late.length ? `left, ${x.late.length} overdue` : 'left, none overdue' })))),
-        areaCard('Body', g ? `${Math.max(0, g.kcal - b.eaten.kcal)} kcal left` : 'No goal yet', el('div', { className: 'pair' }, kcalRing, el('div', {}, el('b', { className: 'num', textContent: b.steps.toLocaleString('en-NZ') }), el('div', { className: 'm small', textContent: 'steps' }))),
-          el('div', { className: 'm small', textContent: `Water ${b.water} of ${b.waterGoal} · ${b.std} drinks · protein ${b.eaten.p} g` })),
-        areaCard('Money', new Date().toLocaleDateString('en-NZ', { month: 'long' }), el('b', { className: 'num', textContent: Money.fmt(x.m.left) }), el('div', { className: 'm small', textContent: 'left after bills this month' }),
-          worst ? el('div', {}, el('div', { className: 'between small' }, el('span', { textContent: worst.name }), el('span', { className: 'm', textContent: `${Money.fmt(worst.spent)} of ${Money.fmt(worst.limit)}` })), bar(worst.spent / worst.limit, worst.spent > worst.limit ? 'var(--warn)' : 'var(--money)')) : el('div', { className: 'm small', textContent: 'No budgets set yet' })),
-        areaCard('Journal', S.secret ? 'Ready' : 'Not set up', el('b', { className: 'num', textContent: `${x.nights} ${x.nights === 1 ? 'night' : 'nights'}` }), el('div', { className: 'm small', textContent: 'written this week' }),
-          btn(x.wrote ? 'Add to tonight' : 'Write tonight', () => go('Journal'), 'outline'))),
-      el('div', { className: 'grid3' }, list,
-        card('Coming up', soon.map(u => el('div', { className: 'soon' }, el('span', { className: 'm', textContent: nice(u.date).replace(/ \w+$/, '') }), el('span', { textContent: u.title }), el('i', { style: `background:${CAT[u.cat] || 'var(--m)'}` }))), 'Nothing in the next week.')),
-      graphsBtn()];
-  },
-  Life() {
+const kcalLeft = () => { const b = Body.summary(); return b.g ? b.g.kcal - b.eaten.kcal : null; };
+const leftToday = () => L.today(S, new Date());
+const lifeViews = () => {
     const views = {
       Today: () => {
         const now = new Date(), key = L.day(now), all = L.today(S, now).filter(t => filter === 'All' || t.cat === filter);
@@ -199,12 +143,169 @@ const pages = {
       History: () => [card('Latest 200', S.log.slice(-200).reverse().map(l => el('div', { className: 'row' }, el('div', {},
         el('strong', { textContent: l.title }), el('span', { className: l.type === 'done' ? 'm' : 'w', textContent: `${l.type.toUpperCase()} · ${nice(l.at)} ${l.at.slice(11)}${l.reason ? ' · ' + l.reason : ''}` })))), 'Nothing yet.')]
     };
-    return [tabs('Life', Object.keys(views)), ...(views[sub.Life] || views.Today)()];
-  },
-  Body: () => Body.page(sub.Body, narrow()),
-  Money: () => Money.page(sub.Money, narrow()),
-  Journal: () => J.page(),
-  Graphs: () => G.page(sub.Graphs, narrow()),
+  return views;
+};
+const T = {
+  dash: { title: 'Dashboard' },
+  areas: { title: 'Planner', parent: 'dash', tiles: ['life', 'body', 'money', 'mind'] },
+  life: { title: 'Life', icon: 'Life', parent: 'areas', tiles: ['life.today', 'life.tasks', 'life.timeline', 'life.alarms', 'life.history'],
+    line: () => { const l = leftToday(); return `${l.length} left today`; } },
+  'life.today': { title: 'Today', icon: 'Today', line: () => `${leftToday().length} left`, page: () => lifeViews().Today() },
+  'life.tasks': { title: 'Tasks', icon: 'Tasks', line: () => `${S.tasks.length} set up`, page: () => lifeViews()['All tasks']() },
+  'life.timeline': { title: 'Timeline', icon: 'Timeline', line: () => `${L.upcoming(S, new Date(), 7).length} in the next 7 days`, page: () => lifeViews().Timeline() },
+  'life.alarms': { title: 'Alarms', icon: 'Alarms', line: () => `${S.alarms.filter(a => a.on).length} on`, page: () => lifeViews().Alarms() },
+  'life.history': { title: 'History', icon: 'History', line: () => { const wk = L.day(new Date(Date.now() - 6 * 864e5)); return `${S.log.filter(l => l.type === 'done' && l.at.slice(0, 10) >= wk).length} done this week`; }, page: () => lifeViews().History() },
+  body: { title: 'Body', icon: 'Body', parent: 'areas', tiles: ['body.exercise', 'body.nutrition', 'body.booze'], line: () => { const k = kcalLeft(); return k == null ? 'Set your goal' : k >= 0 ? `${k} kcal left` : `${-k} kcal over`; } },
+  'body.exercise': { title: 'Exercise', icon: 'Exercise', line: () => `${Body.summary().steps.toLocaleString('en-NZ')} steps today`, page: () => Body.page('exercise') },
+  'body.nutrition': { title: 'Nutrition', icon: 'Nutrition', tiles: ['body.food', 'body.add', 'body.meals', 'body.water', 'body.goal'], line: () => `${Body.summary().eaten.kcal.toLocaleString('en-NZ')} kcal today` },
+  'body.food': { title: 'Food today', icon: 'Food', line: () => { const b = Body.summary(); return b.g ? `${b.eaten.kcal} of ${b.g.kcal} kcal` : `${b.eaten.kcal} kcal`; }, page: () => Body.page('food') },
+  'body.add': { title: 'Add food', icon: 'Add', line: () => 'Search or type a barcode', page: () => Body.page('add') },
+  'body.meals': { title: 'Meals and recipes', icon: 'Meals', line: () => `${S.meals.length} saved`, page: () => Body.page('meals') },
+  'body.water': { title: 'Water', icon: 'Water', line: () => `${Body.summary().water} of 8 glasses`, page: () => Body.page('water') },
+  'body.goal': { title: 'Goal and weight', icon: 'Goal', line: () => { const me = S.profile[0]; return me ? `${me.weight} kg, goal ${me.goal} kg` : 'Set your goal'; }, page: () => Body.page('goal') },
+  'body.booze': { title: 'Booze', icon: 'Booze', line: () => `${Body.summary().std} standard drinks today`, page: () => Body.page('booze') },
+  money: { title: 'Money', icon: 'Money', parent: 'areas', tiles: ['money.overview', 'money.spending', 'money.budgets', 'money.bills', 'money.savings'], line: () => `${Money.fmt(Money.summary().left)} left after bills` },
+  'money.overview': { title: 'Overview', icon: 'Overview', line: () => `${Money.fmt(Money.summary().left)} left after bills`, page: () => Money.page('overview') },
+  'money.spending': { title: 'Spending', icon: 'Spending', line: () => `${Money.fmt(Money.summary().out)} out this month`, page: () => Money.page('spending') },
+  'money.budgets': { title: 'Budgets', icon: 'Budgets', line: () => { const b = Money.summary().budgets[0]; return b ? `${b.name}: ${Money.fmt(b.spent)} of ${Money.fmt(b.limit)}` : 'None set'; }, page: () => Money.page('budgets') },
+  'money.bills': { title: 'Bills and pay days', icon: 'Bills', line: () => `${Money.fmt(Money.summary().toPay)} still to pay`, page: () => Money.page('bills') },
+  'money.savings': { title: 'Savings goals', icon: 'Savings', line: () => `${S.goals.length} ${S.goals.length === 1 ? 'goal' : 'goals'}`, page: () => Money.page('savings') },
+  mind: { title: 'Mind', icon: 'Mind', parent: 'areas', tiles: ['mind.journal'], line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight' },
+  'mind.journal': { title: 'Journal', icon: 'Journal', line: () => S.journal.some(e => e.at.startsWith(L.day(new Date()))) ? 'Written today' : 'Write tonight', page: () => J.page() },
+  graphs: { title: 'Graphs', icon: 'Graphs', parent: 'dash', tiles: ['graphs.week', 'graphs.month', 'graphs.charts'] },
+  'graphs.week': { title: 'Weekly rap sheet', icon: 'Week', line: () => 'Monday to Sunday', page: () => G.page('week') },
+  'graphs.month': { title: 'Monthly review', icon: 'Month', line: () => 'The whole month', page: () => G.page('month') },
+  'graphs.charts': { title: 'All charts', icon: 'Graphs', line: () => 'Every trend in one place', page: () => G.page('charts') },
+  settings: { title: 'Settings', icon: 'Settings', parent: 'dash', page: () => settingsPage() }
+};
+// Leaves take their parent from the id: 'body.water' sits under 'body.nutrition' when that group lists it.
+for (const [id, n] of Object.entries(T)) for (const c of n.tiles || []) T[c].parent = id;
+const AREAS = ['life', 'body', 'money', 'mind'];
+const areaOf = id => { for (let x = id; x; x = T[x]?.parent) if (AREAS.includes(x)) return x; return ''; };
+const path = id => { const out = []; for (let x = T[id]?.parent; x && x !== 'areas' && x !== 'dash'; x = T[x].parent) out.unshift(x); return out; };
+
+let at = 'dash', dashPage = 0, showLate = false, drawerOpen = false;
+const open = new Set();
+function go(id) { if (!T[id]) id = 'dash'; at = id; drawerOpen = false; if (dlg.open) dlg.close(); draw(); main.scrollTop = 0; window.scrollTo(0, 0); }
+const shortcuts = () => (S.settings.shortcuts || []).filter(id => T[id]);
+function shortcutMenu() {
+  const on = shortcuts().includes(at);
+  modal(T[at].title, [el('p', { className: 'm', textContent: on ? 'This screen is in your shortcuts.' : 'Add this screen to your shortcuts drawer.' })],
+    on ? 'Remove from shortcuts' : 'Add to shortcuts', async () => { await act('settings', { shortcuts: on ? shortcuts().filter(x => x !== at) : [...shortcuts(), at] }); });
+}
+const graphsBtn = () => el('button', { className: 'wide', type: 'button', onclick: () => go('graphs') }, icon('Graphs', 18), ' Graphs and history');
+const openBtn = () => el('button', { className: 'openall', type: 'button', onclick: () => go('areas') }, 'Open Life, Body, Money, Mind');
+const quick = () => el('div', { className: 'actions' },
+  btn('+ Task', () => editTask(), 'q life'), btn('+ Food', () => Body.focusSearch(), 'q body'), btn('+ Spent', () => Money.entry(null, 'out'), 'q money'), btn('+ Journal', () => go('mind.journal'), 'q mind'));
+const taskButtons = t => [btn(t.money ? (t.money.dir === 'in' ? 'Got it' : 'Paid') : 'Done', () => act('done', t.id), 'pri'), btn('Snooze', () => snoozeTask(t))];
+
+function tileView(id) {
+  return [el('div', { className: 'tilegrid' }, ...T[id].tiles.map(c => {
+    const n = T[c], a = areaOf(c) || areaOf(id);
+    let line = ''; try { line = n.line ? n.line() : ''; } catch (e) { line = ''; }
+    return el('button', { type: 'button', className: `tilec ${a ? 'c-' + a : ''}`, onclick: () => go(c) }, el('span', { className: 'ic' }, icon2(n.icon)),
+      el('span', {}, el('b', { textContent: n.title }), el('small', { textContent: line })));
+  }))];
+}
+
+// ---- Dashboard ----
+function glance() {
+  const now = new Date(), key = L.day(now), left = L.today(S, now), late = left.filter(t => t.due.slice(0, 10) < key);
+  const done = S.log.filter(l => l.type === 'done' && l.at.startsWith(key)).length, wk = L.day(new Date(Date.now() - 6 * 864e5));
+  return { left, late, now: left.filter(t => !late.includes(t)), done, b: Body.summary(), m: Money.summary(), wk };
+}
+function todayList(x, limit) {
+  const list = card('Today', [...x.now.slice(0, limit).map(t => row(t, taskButtons(t))),
+    x.late.length ? btn(`${x.late.length} carried over from earlier ${showLate ? '(hide)' : '(show)'}`, () => { showLate = !showLate; draw(); }, 'late') : '',
+    ...(showLate ? x.late.map(t => row(t, taskButtons(t))) : [])], 'Nothing left for today. Nice.');
+  if (x.now.length > limit) list.append(btn(`See all ${x.now.length} in Life`, () => go('life.today')));
+  return list;
+}
+function weekCard(x) {
+  const soon = L.upcoming(S, new Date(), 7).slice(0, 8);
+  return card('Coming up this week', soon.map(u => el('div', { className: 'soon' }, el('span', { className: 'm', textContent: nice(u.date).replace(/ \w+$/, '') }), el('span', { textContent: u.title }), el('i', { style: `background:${CAT[u.cat] || 'var(--m)'}` }))), 'Nothing in the next week.');
+}
+function progressCard(x) {
+  const me = S.profile[0], g = me && Body.goals(me), food = S.food.filter(f => f.at.slice(0, 10) >= x.wk), days = new Set(food.map(f => f.at.slice(0, 10))).size;
+  const std = Math.round(food.reduce((n, f) => n + (f.std || 0), 0) * 10) / 10, log = S.log.filter(l => l.at.slice(0, 10) >= x.wk);
+  const saved = S.goals.reduce((n, gl) => n + gl.saved, 0), target = S.goals.reduce((n, gl) => n + gl.target, 0);
+  const steps = S.health.filter(h => h.id >= x.wk).reduce((n, h) => n + h.steps, 0);
+  const lines = [
+    ['body', 'Nutrition', days ? `${Math.round(food.reduce((n, f) => n + (f.kcal || 0), 0) / days)} kcal a day${g ? ` (target ${g.kcal})` : ''}` : 'Nothing logged this week', 'body.food'],
+    ['body', 'Booze', `${std} standard drinks this week`, 'body.booze'],
+    ['body', 'Steps', `${steps.toLocaleString('en-NZ')} this week`, 'body.exercise'],
+    ['body', 'Weight', me ? `${Math.round((me.weight - me.goal) * 10) / 10} kg to goal` : 'No goal yet', 'body.goal'],
+    ['money', 'Savings', target ? `${Money.fmt(saved)} of ${Money.fmt(target)}` : 'No savings goals yet', 'money.savings'],
+    ['life', 'Tasks', `${log.filter(l => l.type === 'done').length} done, ${log.filter(l => l.type === 'missed').length} missed this week`, 'life.history']];
+  return card('Progress, last 7 days', lines.map(([a, name, text, to]) => el('button', { type: 'button', className: `prog c-${a}`, onclick: () => go(to) }, el('i'), el('b', { textContent: name }), el('span', { className: 'm', textContent: text }))));
+}
+function dash() {
+  const x = glance(), b = x.b, g = b.g, total = x.done + x.left.length, n = narrow();
+  const rings = el('section', { className: 'card rings' },
+    el('div', {}, ring(total ? x.done / total : 0, 'var(--life)', `${x.done}/${total}`, 'done'), el('div', { className: 'm small', textContent: 'Tasks' })),
+    el('div', {}, ring(g ? b.eaten.kcal / g.kcal : 0, 'var(--body)', b.eaten.kcal.toLocaleString('en-NZ'), g ? `of ${g.kcal.toLocaleString('en-NZ')}` : 'kcal'), el('div', { className: 'm small', textContent: 'Calories' })),
+    el('div', {}, ring(b.steps / 8000, 'var(--body)', b.steps >= 1000 ? (b.steps / 1000).toFixed(1) + 'k' : b.steps, 'steps'), el('div', { className: 'm small', textContent: 'Steps' })));
+  const money = el('section', { className: 'card c-money between click', onclick: () => go('money.overview') }, el('div', {}, el('div', { className: 'm small', textContent: 'Left after bills this month' }), el('b', { className: 'num accent', textContent: Money.fmt(x.m.left) })),
+    x.m.next ? el('div', { className: 'm small pre', style: 'text-align:right', textContent: `Next: ${x.m.next.t.title}\n${nice(x.m.next.date)}` }) : '');
+  const head = el('div', { className: 'between top' }, el('div', {}, el('div', { className: 'm', textContent: new Date().toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long' }) }),
+    el('h1', { textContent: x.left.length ? `${x.left.length} ${x.left.length === 1 ? 'thing' : 'things'} left today` : 'All done today' })),
+    n ? el('button', { className: 'icon', type: 'button', 'aria-label': 'Shortcuts', onclick: () => { drawerOpen = true; draw(); } }, sv('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'aria-hidden': 'true' }, sv('path', { d: 'M4 6h16M4 12h16M4 18h16' }))) : quick());
+  if (!n) return [head, el('div', { className: 'grid3' }, el('div', { className: 'stack' }, rings, todayList(x, 12)), el('div', { className: 'stack' }, money, weekCard(x), progressCard(x))), openBtn(), graphsBtn()];
+  const names = ['Today', 'This week', 'Progress'];
+  const dots = el('div', { className: 'dotnav' }, ...names.map((nm, i) => el('button', { type: 'button', 'aria-label': nm, className: i === dashPage ? 'on' : '', onclick: () => { dashPage = i; draw(); } })), el('span', { className: 'm small', textContent: names[dashPage] }));
+  const pages = [() => [rings, todayList(x, 5), quick()], () => [money, weekCard(x)], () => [progressCard(x), graphsBtn()]];
+  return [head, dots, ...pages[dashPage](), openBtn()];
+}
+
+// ---- Screens around the content ----
+function header() {
+  const n = T[at], crumbs = path(at).map(id => T[id].title);
+  return el('div', { className: 'hdr' },
+    el('button', { type: 'button', className: 'icon back', 'aria-label': 'Back', onclick: () => go(n.parent || 'dash') }, sv('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'aria-hidden': 'true' }, sv('path', { d: 'M15 6l-6 6 6 6' }))),
+    el('div', { className: 'ttl' }, crumbs.length ? el('div', { className: 'crumb', textContent: crumbs.join(' › ') }) : '', el('h1', { textContent: n.title })),
+    el('button', { type: 'button', className: 'icon', 'aria-label': 'Shortcut options', onclick: shortcutMenu }, sv('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'aria-hidden': 'true' }, sv('path', { d: shortcuts().includes(at) ? 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z' : 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z', fill: shortcuts().includes(at) ? 'currentColor' : 'none' }))),
+    el('button', { type: 'button', className: 'icon', 'aria-label': 'Dashboard', onclick: () => go('dash') }, sv('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'aria-hidden': 'true' }, sv('path', { d: 'M3 11l9-7 9 7M5 10v10h14V10' }))));
+}
+const swatch = id => { const a = areaOf(id); return el('span', { className: 'sw', style: `background:${a ? `var(--${a})` : 'var(--m)'}` }); };
+function navItem(id, depth) {
+  const n = T[id], group = !!n.tiles && id !== 'areas', isOpen = open.has(id) || path(at).includes(id) || at === id;
+  const b = el('button', { type: 'button', className: 'nav' + (at === id ? ' on' : ''), style: `padding-left:${12 + depth * 16}px`, onclick: () => { if (group && at === id) { open.has(id) ? open.delete(id) : open.add(id); } else open.add(id); go(id); } },
+    depth ? '' : swatch(id), el('span', { textContent: n.title }), group ? el('span', { className: 'chev', textContent: isOpen ? '▾' : '▸' }) : '');
+  return [b, ...(group && isOpen ? n.tiles.flatMap(c => navItem(c, depth + 1)) : [])];
+}
+function sidebar() {
+  const muted = Date.now() < S.settings.muteUntil, off = S.settings.dayOff === L.day(new Date()), light = S.settings.theme === 'light', sc = shortcuts();
+  return [el('div', { className: 'brand', textContent: 'Planner' }),
+    el('button', { type: 'button', className: 'nav' + (at === 'dash' ? ' on' : ''), onclick: () => go('dash') }, el('span', { className: 'sw', style: 'background:var(--t)' }), 'Dashboard'),
+    sc.length ? el('div', { className: 'navhead', textContent: 'Shortcuts' }) : '', ...sc.map(id => el('button', { type: 'button', className: 'nav' + (at === id ? ' on' : ''), onclick: () => go(id) }, swatch(id), T[id].title)),
+    el('div', { className: 'navhead', textContent: 'Everything' }), ...['life', 'body', 'money', 'mind', 'graphs'].flatMap(id => navItem(id, 0)),
+    el('div', { style: 'flex:1;min-height:16px' }),
+    L.isQuiet(S, new Date()) ? el('p', { className: 'quiet', textContent: `Quiet hours until ${S.settings.quietEnd}. No popups.` }) : '',
+    el('button', { type: 'button', className: 'toggle', onclick: () => act('settings', { theme: light ? 'dark' : 'light' }) }, el('span', { textContent: light ? 'Light mode' : 'Dark mode' }), el('span', { className: 'knob' + (light ? ' on' : '') }, el('i'))),
+    btn(muted ? 'Unmute' : 'Mute 1 hour', () => act('mute', muted ? 0 : 1), 'nav'), btn(off ? 'Back to work day' : 'Today is a day off', () => act('dayOff', !off), 'nav'),
+    S.settings.pin ? btn('Lock', () => act('lock'), 'nav') : '', el('button', { type: 'button', className: 'nav' + (at === 'settings' ? ' on' : ''), onclick: () => go('settings') }, swatch('settings'), 'Settings'),
+    S.update ? btn('Restart to update', () => act('installUpdate'), 'pri') : ''];
+}
+const drawer = document.body.appendChild(el('div', { className: 'drawer' }));
+function drawDrawer() {
+  drawer.classList.toggle('open', drawerOpen && narrow());
+  if (!drawerOpen || !narrow()) { drawer.replaceChildren(); return; }
+  const light = S.settings.theme === 'light', sc = shortcuts();
+  drawer.replaceChildren(el('div', { className: 'scrim', onclick: () => { drawerOpen = false; draw(); } }), el('aside', {},
+    el('div', { className: 'brand', textContent: 'Planner' }),
+    el('button', { type: 'button', className: 'nav', onclick: () => go('dash') }, el('span', { className: 'sw', style: 'background:var(--t)' }), 'Dashboard'),
+    el('button', { type: 'button', className: 'nav', onclick: () => go('areas') }, el('span', { className: 'sw', style: 'background:var(--m)' }), 'Life, Body, Money, Mind'),
+    el('div', { className: 'navhead', textContent: 'Shortcuts' }),
+    ...(sc.length ? sc.map(id => el('button', { type: 'button', className: 'nav', onclick: () => go(id) }, swatch(id), T[id].title)) : [el('p', { className: 'm small', style: 'padding:0 12px', textContent: 'Tap the star on any screen to add it here.' })]),
+    el('div', { style: 'flex:1' }),
+    S.update ? btn('Update available', () => act('installUpdate'), 'pri') : '',
+    el('button', { type: 'button', className: 'toggle', onclick: () => act('settings', { theme: light ? 'dark' : 'light' }) }, el('span', { textContent: light ? 'Light mode' : 'Dark mode' }), el('span', { className: 'knob' + (light ? ' on' : '') }, el('i'))),
+    S.settings.pin ? btn('Lock', () => act('lock'), 'nav') : '',
+    el('button', { type: 'button', className: 'nav', onclick: () => go('settings') }, swatch('settings'), 'Settings')));
+}
+
+function settingsPage() {
+  const pages = {
   Settings() {
     const s = S.settings;
     const qs = el('input', { type: 'time', value: s.quietStart }), qe = el('input', { type: 'time', value: s.quietEnd });
@@ -242,48 +343,44 @@ const pages = {
       el('section', { className: 'card' }, el('h2', { textContent: 'PIN' }), field('New PIN (4 digits or more)', pin),
         el('div', { className: 'actions' }, btn('Set PIN', async () => { if (pin.value.length < 4) { note.textContent = 'Too short.'; return; } await act('pin', pin.value); }), btn('Remove PIN', () => act('pin', null))), note))];
   }
-};
-const TITLES = { Today: 'Today at a glance' };
+  };
+  return pages.Settings();
+}
+
 function draw() {
   document.body.classList.toggle('light', S.settings.theme === 'light');
   if (S.locked) {
-    J.lock();
+    J.lock(); drawerOpen = false; drawDrawer();
     nav.hidden = true; if (dlg.open) dlg.close(); document.body.dataset.area = '';
     if (main.querySelector('#pin')) return;
     const pin = el('input', { id: 'pin', type: 'password', inputMode: 'numeric' }), note = el('p', { className: 'w' });
-    const go = async () => { if (!(await act('unlock', pin.value))) { note.textContent = 'Wrong PIN.'; pin.value = ''; } };
-    pin.onkeydown = e => { if (e.key === 'Enter') go(); };
-    main.replaceChildren(el('h1', { textContent: 'Locked' }), el('div', { className: 'actions' }, pin, btn('Unlock', go, 'pri')), note); pin.focus(); return;
+    const unlock = async () => { if (!(await act('unlock', pin.value))) { note.textContent = 'Wrong PIN.'; pin.value = ''; } };
+    pin.onkeydown = e => { if (e.key === 'Enter') unlock(); };
+    main.replaceChildren(el('h1', { textContent: 'Locked' }), el('div', { className: 'actions' }, pin, btn('Unlock', unlock, 'pri')), note); pin.focus(); return;
   }
-  const n = narrow();
-  if (!n && area === 'Home') area = 'Today';
-  document.body.dataset.area = SHADE[area] || '';
+  if (!T[at]) at = 'dash';
+  const n = narrow(), node = T[at];
+  document.body.dataset.area = areaOf(at);
   nav.hidden = n;
-  if (!n) {
-    const muted = Date.now() < S.settings.muteUntil, off = S.settings.dayOff === L.day(new Date()), light = S.settings.theme === 'light';
-    const item = a => el('button', { type: 'button', className: 'nav ' + (a === area ? 'on' : ''), onclick: () => go(a) }, el('span', { className: 'sw', style: `background:${SHADE[a] ? `var(--${SHADE[a]})` : 'var(--t)'}` }), a);
-    nav.replaceChildren(el('div', { className: 'brand', textContent: 'Planner' }), ...['Today', 'Life', 'Body', 'Money', 'Journal', 'Graphs'].map(item), el('div', { style: 'flex:1' }),
-      L.isQuiet(S, new Date()) ? el('p', { className: 'quiet', textContent: `Quiet hours until ${S.settings.quietEnd}. No popups.` }) : '',
-      el('button', { type: 'button', className: 'toggle', onclick: () => act('settings', { theme: light ? 'dark' : 'light' }) }, el('span', { textContent: light ? 'Light mode' : 'Dark mode' }), el('span', { className: 'knob' + (light ? ' on' : '') }, el('i'))),
-      btn(muted ? 'Unmute' : 'Mute 1 hour', () => act('mute', muted ? 0 : 1), 'nav'),
-      btn(off ? 'Back to work day' : 'Today is a day off', () => act('dayOff', !off), 'nav'),
-      S.settings.pin ? btn('Lock', () => act('lock'), 'nav') : '',
-      item('Settings'),
-      S.update ? btn('Restart to update', () => act('installUpdate'), 'pri') : '');
-  }
-  const head = area === 'Home' ? [] : n ? [el('div', { className: 'topbar' }, el('button', { type: 'button', className: 'icon back', 'aria-label': 'Back', onclick: () => go('Home') }, sv('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'aria-hidden': 'true' }, sv('path', { d: 'M15 6l-6 6 6 6' }))), el('h1', { textContent: TITLES[area] || area }))]
-    : area === 'Today' ? [] : [el('h1', { className: 'title', textContent: area })];
-  const y = main.scrollTop; main.replaceChildren(...head, ...pages[area]()); main.scrollTop = y;
+  if (!n) nav.replaceChildren(...sidebar());
+  const content = at === 'dash' ? dash() : [header(), ...(node.tiles ? tileView(at) : node.page())];
+  const y = main.scrollTop; main.replaceChildren(...content); main.scrollTop = y;
+  drawDrawer();
 }
-// Swipe left on the phone's home screen for today at a glance.
-let sx = null;
-main.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
-main.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (area === 'Home' && dx < -80) go('Today'); else if (area === 'Today' && narrow() && dx > 80) go('Home'); });
-// Shortcuts on the PC: 1 to 6 for the areas, N new task, F food, S spent.
+// Phone: swipe in from the left edge for the shortcuts drawer; swipe the dashboard between its three pages.
+let sx = null, sy = 0, edge = false;
+main.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; edge = sx < 28; }, { passive: true });
+main.addEventListener('touchend', e => {
+  if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = Math.abs(e.changedTouches[0].clientY - sy); sx = null;
+  if (dy > Math.abs(dx)) return;
+  if (edge && dx > 60) { drawerOpen = true; draw(); return; }
+  if (at === 'dash' && narrow() && Math.abs(dx) > 70) { const p = Math.max(0, Math.min(2, dashPage + (dx < 0 ? 1 : -1))); if (p !== dashPage) { dashPage = p; draw(); } }
+});
+// Shortcuts on the PC: 1 to 6 for the dashboard, areas and graphs; N new task, F food, S spent.
 document.addEventListener('keydown', e => {
   if (!S || S.locked || dlg.open || e.ctrlKey || e.altKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
-  const a = ['Today', 'Life', 'Body', 'Money', 'Journal', 'Graphs'][+e.key - 1];
-  if (a) go(a); else if (e.key === 'n') editTask(); else if (e.key === 'f') Body.focusSearch(); else if (e.key === 's') Money.entry(null, 'out'); else return;
+  const id = ['dash', 'life', 'body', 'money', 'mind', 'graphs'][+e.key - 1];
+  if (id) go(id); else if (e.key === 'n') editTask(); else if (e.key === 'f') Body.focusSearch(); else if (e.key === 's') Money.entry(null, 'out'); else if (e.key === 'Escape' && at !== 'dash') go(T[at].parent || 'dash'); else return;
   e.preventDefault();
 });
 let wasNarrow = narrow();
@@ -301,12 +398,11 @@ function updatePopup(s) {
 const receive = s => {
   const was = S?.locked; S = s;
   updatePopup(s);
-  // Leave a half-filled settings form alone unless something it shows has changed.
   const key = JSON.stringify([s.locked, s.sync, s.settings, s.bank]), same = key === seen; seen = key;
-  if (area === 'Settings' && same) return;
-  // Background syncs must not wipe what is being typed in the journal.
+  if (at === 'settings' && same) return;
   const entries = s.journal.map(e => e.id + e.mod).join() + !!s.secret + s.locked, unchanged = entries === journalSeen; journalSeen = entries;
-  if (area === 'Journal' && unchanged) return;
+  if (at === 'mind.journal' && unchanged) return;
   const eaten = JSON.stringify([s.food, s.meals, s.exercise, s.profile, s.health, s.watch, s.water, s.locked]), still = eaten === bodySeen; bodySeen = eaten;
-  if (area === 'Body' && still) return; if (!was && !s.locked && (dlg.open || (area === 'Settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
+  if (areaOf(at) === 'body' && at !== 'body' && still) return;
+  if (!was && !s.locked && (dlg.open || (at === 'settings' && ['INPUT', 'SELECT'].includes(document.activeElement?.tagName)))) return; draw(); };
 api.onState(receive); api.state().then(receive);

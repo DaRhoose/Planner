@@ -88,12 +88,11 @@ const Money = (() => {
     const bills = S.tasks.filter(t => t.money);
     const byCat = OUT.map(c => [c, total(out.filter(x => x.cat === c))]).filter(c => c[1]).sort((a, b) => b[1] - a[1]);
     const name = first.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
-    const head = [
-      el('div', { className: 'actions' }, btn('+ Spent', () => entry(null, 'out'), 'pri'), btn('+ Received', () => entry(null, 'in')), btn('+ Bill or pay day', () => bill())),
-      el('div', { className: 'month' }, btn('Earlier', () => { back++; draw(); }), el('strong', { textContent: name }), back ? btn('Later', () => { back--; draw(); }) : ''),
-      el('div', { className: 'stats' }, stat('In', fmt(sm.inn)), stat('Out', fmt(sm.out)),
+    const month0 = el('div', { className: 'month' }, btn('Earlier', () => { back++; draw(); }), el('strong', { textContent: name }), back ? btn('Later', () => { back--; draw(); }) : '');
+    const stats = el('div', { className: 'stats' }, stat('In', fmt(sm.inn)), stat('Out', fmt(sm.out)),
         back ? stat('In minus out', fmt(sm.inn - sm.out)) : stat('Bills still to pay', fmt(sm.toPay)),
-        back ? '' : el('div', { className: 'stat hero' }, el('span', { textContent: 'Left after bills' }), el('b', { textContent: fmt(sm.left) })))];
+        back ? '' : el('div', { className: 'stat hero' }, el('span', { textContent: 'Left after bills' }), el('b', { textContent: fmt(sm.left) })));
+    const adds = el('div', { className: 'actions' }, btn('+ Spent', () => entry(null, 'out'), 'pri'), btn('+ Received', () => entry(null, 'in')));
     const C = {
       budgets: el('section', { className: 'card' }, el('h2', { textContent: 'Budgets this month' }),
         ...sm.budgets.map(b => el('div', { className: 'meter' }, el('div', { className: 'between' }, el('strong', { textContent: b.name }),
@@ -126,9 +125,8 @@ const Money = (() => {
         ...list.map(x => line(`${x.dir === 'in' ? '+' : '-'}${fmt(x.amount)} ${x.note || x.cat}`, `${x.cat} · ${nice(x.at)}${x.acct ? ' · ' + x.acct : ''}`, 'm', btn('Edit', () => entry(x)), btn('Remove', () => act('drop', { list: 'money', id: x.id })))),
         list.length ? '' : el('p', { className: 'm', textContent: 'Nothing recorded this month.' }))
     };
-    if (!narrow) return [...head, el('div', { className: 'cols' }, C.budgets, C.bills, C.goals, C.where, C.entries)];
-    const parts = { Overview: [C.budgets, C.where], Bills: [C.bills], Saving: [C.goals], Entries: [C.entries] };
-    return [...head, tabs('Money', Object.keys(parts)), ...parts[sub] || parts.Overview];
+    const P = { overview: [month0, stats, C.where], spending: [adds, month0, C.entries], budgets: [C.budgets], bills: [el('div', { className: 'actions' }, btn('+ Bill or pay day', () => bill(), 'pri')), C.bills], savings: [C.goals] };
+    return P[sub] || P.overview;
   }
   return { page, due, monthly, fmt, summary, entry, total, real };
 

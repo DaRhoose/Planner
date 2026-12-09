@@ -67,7 +67,7 @@ const Body = (() => {
   }
   const again = x => { const { id, mod, at, ...rest } = x; return act('put', { list: 'food', item: { ...rest, at: L.stamp(new Date()) } }); };
   let focus = false;
-  const focusSearch = () => { focus = true; go('Body', 'Food'); };
+  const focusSearch = () => { focus = true; go('body.add'); };
   const del = (list, id) => btn('Remove', () => act('drop', { list, id }));
   const info = (title, sub, ...buttons) => el('div', { className: 'row' }, el('div', {}, el('strong', { textContent: title }), el('span', { className: 'm', textContent: sub })), ...buttons);
 
@@ -199,7 +199,7 @@ const Body = (() => {
       add: el('section', { className: 'card' }, el('h2', { textContent: 'Add food' }), box,
         chips.length && !q ? el('div', { className: 'chips' }, ...chips.map(x => btn(`${x.name} (${x.qty})`, () => again(x), 'chip'))) : '',
         el('p', {}, btn('Search packaged food online', searchOnline), ' ', btn('Add my own item', ownItem)), amountPanel(), recipeCard(), el('p', { className: 'm', textContent: note }), results),
-      eaten: el('section', { className: 'card' }, el('h2', { textContent: 'Eaten today' }), ...today.map(x => info(`${x.name} (${x.qty})`, line(x) + (x.src ? ` · ${x.src}` : ''), del('food', x.id))),
+      eaten: el('section', { className: 'card' }, el('div', { className: 'between' }, el('h2', { textContent: 'Eaten today' }), btn('+ Add food', () => go('body.add'), 'pri')), ...today.map(x => info(`${x.name} (${x.qty})`, line(x) + (x.src ? ` · ${x.src}` : ''), del('food', x.id))),
         today.length ? el('p', {}, btn('Save some of these as a meal', () => makeMeal(today))) : el('p', { className: 'm', textContent: 'Nothing yet.' })),
       meals: el('section', { className: 'card' }, el('h2', { textContent: 'My meals and items' }), ...S.meals.map(m => {
         const times = num(1); times.style.width = '70px';
@@ -212,11 +212,11 @@ const Body = (() => {
         el('p', { textContent: `Today: ${sumUp(watch ? [watch] : [], moved)}.` }),
         el('p', { className: 'm', textContent: `Last 7 days: ${steps.toLocaleString('en-NZ')} steps, ${sumUp(week, S.exercise.filter(x => x.at.slice(0, 10) >= since))}.` }),
         byHand, el('p', { className: 'm', textContent: 'Your food target already allows for your activity level, so exercise is not added to it.' })),
-      drinks: el('section', { className: 'card' }, el('h2', { textContent: 'Water' }),
+      water: el('section', { className: 'card' }, el('h2', { textContent: 'Water today' }),
         el('div', { className: 'dots' }, ...Array.from({ length: WATER }, (_, i) => el('span', { className: i < water ? 'on' : '' }))),
         el('p', { className: 'm', textContent: `${water} of ${WATER} glasses today` }),
-        el('p', {}, btn('- Glass', () => setWater(water - 1)), ' ', btn('+ Glass', () => setWater(water + 1), 'pri')),
-        el('h2', { textContent: 'Alcohol', style: 'margin-top:18px' }),
+        el('p', {}, btn('- Glass', () => setWater(water - 1)), ' ', btn('+ Glass', () => setWater(water + 1), 'pri'))),
+      booze: el('section', { className: 'card' }, el('h2', { textContent: 'Drinks today' }),
         el('p', { textContent: `Today ${summary().std} standard drinks. Last 7 days ${weekStd}.` }),
         el('div', { className: 'chips' }, ...DRINKS.map(d => btn('+ ' + d[0], () => logDrink(d), 'chip'))),
         ...alcohol.map(x => info(`${x.name} (${x.qty})`, `${x.std} standard drinks · ${x.kcal} kcal`, del('food', x.id))),
@@ -230,9 +230,8 @@ const Body = (() => {
         el('p', {}, btn(me ? 'Update weight or details' : 'Add my details', () => details(me), 'pri')))
     };
     const credit = el('p', { className: 'm small', textContent: 'Food data: New Zealand Food Composition Database (Bioeconomy Science Institute and Ministry of Health), subject to the terms at foodcomposition.co.nz/terms. Packaged food: Open Food Facts (ODbL).' });
-    if (!narrow) return [meters, el('div', { className: 'cols' }, C.add, C.eaten, C.drinks, C.move, C.meals, C.goal), credit];
-    const parts = { Food: [C.add, C.eaten, C.meals, credit], Move: [C.move], Drinks: [C.drinks], Goal: [C.goal] };
-    return [meters, tabs('Body', Object.keys(parts)), ...parts[sub] || parts.Food];
+    const P = { food: [meters, C.eaten], add: [C.add, credit], meals: [recipeCard(), C.meals], water: [C.water], booze: [C.booze], exercise: [C.move], goal: [C.goal] };
+    return P[sub] || P.food;
   }
   return { page, goals, search, per100, scale, burned, summary, focusSearch, stdOf };
 })();
